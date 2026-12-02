@@ -29,31 +29,12 @@ except ImportError:
 class _Fetcher:
     """Internal fetcher/extractor with a patchable interface for tests.
 
-    Delegates to module-level trafilatura so that patching ``src.fetch.trafilatura``
-    affects this wrapper (used by test_fetch.py). The ``require`` function returns
-    this wrapper so that patching ``src.fetch.require`` also works (used by test_api.py).
+    Fetches through the public-only transport and uses trafilatura for extraction.
+    The ``require`` function returns this wrapper for compatibility with callers.
     """
 
     def fetch_url(self, url: str) -> str:
-        """Fetch HTML from URL using trafilatura.fetch_url if available, else Spoofer.
-
-        If trafilatura.fetch_url is available and returns None/empty, treat as failure
-        (allows test_fetch.py to simulate failure by patching fetch_url to return None).
-        Only fall back to Spoofer if trafilatura is not available or raises an exception.
-        """
-        # Try trafilatura.fetch_url first (allows test_fetch.py to patch it)
-        if trafilatura is not None and hasattr(trafilatura, "fetch_url"):
-            try:
-                fetched = trafilatura.fetch_url(url)
-                if fetched:
-                    return fetched
-                # trafilatura.fetch_url returned None/empty - treat as failure, don't fall back
-                return ""
-            except Exception:
-                # On exception, fall back to Spoofer
-                pass
-
-        # Fallback to Spoofer with candidate chain (only if trafilatura not available or raised)
+        """Fetch candidates only through the DNS-pinned public transport."""
         candidates: list[str] = []
         if url.startswith("http://") or url.startswith("https://"):
             candidates.append(url)
@@ -97,8 +78,7 @@ def require(name: str) -> _Fetcher:
         name: Dependency name (ignored, kept for compatibility with test mocks).
 
     Returns:
-        A fetcher instance with ``fetch_url`` and ``extract`` methods that
-        delegate to the module-level ``trafilatura``.
+        A fetcher instance with protected fetching and trafilatura extraction.
     """
     return _fetcher
 

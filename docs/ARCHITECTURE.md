@@ -12,9 +12,9 @@
 │                                                             │
 │  tmd (CLI, Typer)          tmd ui (FastAPI + uvicorn)       │
 │  src/cli.py                backend/app.py + routes.py       │
-└─────────────┬───────────────────────────┬───────────────────┘
-              │                           │
-              ▼                           ▼
+└──────────────┬──────────────────────────┬───────────────────┘
+               │                          │
+               ▼                          ▼
 ┌─────────────────────────────────────────────────────────────┐
 │  Orchestration layer                                        │
 │                                                             │
@@ -32,12 +32,12 @@
 ┌─────────────────────────────────────────────────────────────┐
 │  Converter layer                                            │
 │                                                             │
-│  src/handlers/pymupdf.py   PDF, EPUB, MOBI, XPS, FB2, ...  │
-│  src/handlers/office.py    DOCX, PPTX, XLSX  (thin facade) │
-│  src/handlers/structured.py  JSON, XML, CSV, YAML, ...     │
+│  src/handlers/pymupdf.py   PDF, EPUB, MOBI, XPS, FB2, ...   │
+│  src/handlers/office.py    DOCX, PPTX, XLSX  (thin facade)  │
+│  src/handlers/structured.py  JSON, XML, CSV, YAML, ...      │
 │  src/handlers/html.py      HTML/HTM (trafilatura)           │
 │  src/handlers/repo.py      directory -> manifest            │
-│  src/handlers/archive.py   ZIP, TAR, GZ, TGZ, BZ2          │
+│  src/handlers/archive.py   ZIP, TAR, GZ, TGZ, BZ2           │
 │  src/handlers/unsupported.py  catch-all, raises clearly     │
 └─────────────┬───────────────────────────────────────────────┘
               │  office.py delegates to readers
@@ -45,14 +45,14 @@
 ┌─────────────────────────────────────────────────────────────┐
 │  Reader layer  (src/readers/)                               │
 │                                                             │
-│  docx.py   DOCX (python-docx, OMML math)                   │
-│  pptx.py   PPTX (python-pptx, OMML math)                   │
+│  docx.py   DOCX (python-docx, OMML math)                    │
+│  pptx.py   PPTX (python-pptx, OMML math)                    │
 │  xlsx.py   XLSX (openpyxl)                                  │
-│  odf.py    ODT/ODS/ODP (odfpy + MathML-to-LaTeX)           │
+│  odf.py    ODT/ODS/ODP (odfpy + MathML-to-LaTeX)            │
 │  rtf.py    RTF (striprtf)                                   │
 │  eml.py    EML (stdlib email)                               │
 │  msg.py    Outlook MSG (extract-msg)                        │
-│  ebook.py  AZW3/AZW4 (mobi + pymupdf)                      │
+│  ebook.py  AZW3/AZW4 (mobi + pymupdf)                       │
 │  subtitle.py  SRT/VTT                                       │
 │  tex.py    LaTeX (regex, math verbatim)                     │
 │  ipynb.py  Jupyter notebooks                                │
@@ -63,9 +63,9 @@
 ┌─────────────────────────────────────────────────────────────┐
 │  Model + Renderer                                           │
 │                                                             │
-│  src/engine/model.py    Document IR (Heading, Paragraph,     │
-│                         Table, CodeBlock, ListItem, ...)     │
-│  src/engine/renderer.py MarkdownRenderer: Document -> str    │
+│  src/engine/model.py    Document IR (Heading, Paragraph,    │
+│                         Table, CodeBlock, ListItem, ...)    │
+│  src/engine/renderer.py MarkdownRenderer: Document -> str   │
 └─────────────────────────────────────────────────────────────┘
 ```
 

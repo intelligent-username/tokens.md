@@ -18,7 +18,6 @@ from backend.workspace import Workspace, WorkspaceError
 from src.fetch import _extract_meta_markdown, fetch_url
 from src.spoof_support.fetchers import assert_public_http_url, fetch_via_requests, fetch_via_urllib
 
-
 # ---------------------------------------------------------------------------
 # Workspace session-id validation
 # ---------------------------------------------------------------------------
@@ -73,7 +72,7 @@ def test_assert_public_http_url_rejects_non_http_schemes() -> None:
 
 
 def test_assert_public_http_url_rejects_private_and_loopback(monkeypatch: pytest.MonkeyPatch) -> None:
-    def fake_getaddrinfo(host: str, port: object):
+    def fake_getaddrinfo(host: str, port: object, **kwargs: object):
         ip = "127.0.0.1" if "loopback" in host else "169.254.169.254"
         return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (ip, 0))]
 
@@ -85,35 +84,28 @@ def test_assert_public_http_url_rejects_private_and_loopback(monkeypatch: pytest
 
 
 def test_assert_public_http_url_accepts_public_host(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(socket, "getaddrinfo", lambda host, port: [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 0))])
+    monkeypatch.setattr(socket, "getaddrinfo", lambda host, port, **kwargs: [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 0))])
     assert_public_http_url("https://example.com/article")
 
 
-class _RedirectResponse:
-    """Minimal mock of a requests Response returning a redirect."""
-
-    status_code = 301
-    headers = {"Location": "http://127.0.0.1/steal"}
-    content = b""
-
-
 def test_fetch_via_requests_blocks_redirect_to_private_host(monkeypatch: pytest.MonkeyPatch) -> None:
-    def fake_getaddrinfo(host: str, port: object):
+    def fake_getaddrinfo(host: str, port: object, **kwargs: object):
         ip = "93.184.216.34" if host == "example.com" else "127.0.0.1"
         return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (ip, 0))]
 
     monkeypatch.setattr(socket, "getaddrinfo", fake_getaddrinfo)
-    calls: list[str] = []
-
-    def fake_get(self: object, url: str, **kwargs: object) -> _RedirectResponse:
-        calls.append(url)
-        return _RedirectResponse()
-
-    monkeypatch.setattr("requests.Session.get", fake_get)
+    connection = MagicMock()
+    response = connection.getresponse.return_value
+    response.status = 301
+    response.getheader.return_value = "http://127.0.0.1/steal"
+    factory = MagicMock(return_value=connection)
+    monkeypatch.setattr("src.spoof_support.fetchers._PublicHTTPConnection", factory)
     result = fetch_via_requests("https://example.com/start", {}, timeout_sec=2.0)
     assert result is None
     # Only the first (public) hop may be requested; the private redirect is blocked.
-    assert len(calls) == 1
+    factory.assert_called_once()
+    connection.request.assert_called_once()
+    connection.close.assert_called_once()
 
 
 def test_fetch_via_urllib_blocks_non_http_target() -> None:
@@ -128,7 +120,7 @@ def test_fetch_via_urllib_blocks_non_http_target() -> None:
 def test_fetch_url_lookalike_domain_skips_repo_clone(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     repo_mock = MagicMock()
     monkeypatch.setattr("src.fetch._fetch_github_repo", repo_mock)
-    with patch("src.fetch.trafilatura.fetch_url", return_value="<html><body>page</body></html>"), patch("src.fetch.trafilatura.extract", return_value="Body text."):
+    with patch("src.fetch.Spoofer.fetch", return_value="<html><body>page</body></html>"), patch("src.fetch.trafilatura.extract", return_value="Body text."):
         out = fetch_url("https://evil-github.com.evil.net/user/repo", tmp_path / "out")
 
     repo_mock.assert_not_called()
