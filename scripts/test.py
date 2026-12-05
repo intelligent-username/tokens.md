@@ -323,21 +323,13 @@ def run_tests(verbose: bool = False, coverage: bool = False) -> int:
         if verbose:
             if be_combined.strip():
                 console.print("[bold]=== Backend test output ===[/bold]")
-                console.print(be_combined.strip())
+                console.print(be_combined.strip(), markup=False, highlight=False, emoji=False)
             if fe_combined.strip():
                 console.print("\n[bold]=== Frontend test output ===[/bold]")
-                console.print(fe_combined.strip())
+                console.print(fe_combined.strip(), markup=False, highlight=False, emoji=False)
 
         elapsed = time.perf_counter() - start_time
         overall = max(be_code, fe_code)
-
-        if verbose:
-            if be_combined.strip():
-                console.print("[bold]=== Backend test output ===[/bold]")
-                console.print(be_combined.strip())
-            if fe_combined.strip():
-                console.print("\n[bold]=== Frontend test output ===[/bold]")
-                console.print(fe_combined.strip())
 
         # ---- summary stats (at the very end) ----
         be_stats = _count_pytest_results(be_combined)
