@@ -1,6 +1,6 @@
 import React from "react";
 import { readFileSync } from "node:fs";
-import { URL } from "node:url";
+import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import {
@@ -110,7 +110,7 @@ describe("impossible manuscript", () => {
 
   it("declares static reduced-motion and compact camera rules", () => {
     // Static CSS checks cannot establish perspective legibility, overflow or contrast in a browser.
-    const css = readFileSync(new URL("../../../components/convert/ImpossibleManuscript.module.css", import.meta.url), "utf8");
+    const css = readFileSync(resolve("components/convert/ImpossibleManuscript.module.css"), "utf8");
     expect(css).toMatch(/@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*?transition:\s*none/);
     expect(css).toMatch(/@container\s*\(max-width:\s*\d+px\)[\s\S]*?--explosion:\s*0\.\d+/);
     expect(css).toMatch(/transform-style:\s*preserve-3d/);

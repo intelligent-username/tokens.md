@@ -214,19 +214,18 @@ def _count_pytest_results(output: str) -> dict:
 
 def _count_vitest_results(output: str) -> dict:
     """Count passed/failed tests from vitest summary lines."""
-    # vitest summary looks like:
-    #   Test Files  11 passed (11)
-    #   Tests       160 passed (160)
-    # Output contains both unit and e2e runs, so find ALL matches and sum.
-    # First strip ANSI codes since vitest output includes color formatting.
+    # Count test summaries across unit and E2E runs, never file summaries.
+    # Mixed results can include skipped/todo tests; those are not failures.
     clean = _strip_ansi(output)
     passed = 0
     failed = 0
-    for m in re.finditer(r"(?:Test Files|Tests)\s+(\d+)\s+passed\s*\(\s*(\d+)", clean, re.IGNORECASE):
-        passed_in_line = int(m.group(1))
-        total_in_line = int(m.group(2))
-        passed += passed_in_line
-        failed += (total_in_line - passed_in_line)
+    summaries = re.finditer(r"^\s*Tests\s+((?:\d+\s+(?:passed|failed|skipped|todo|pending)\s*(?:\|\s*)?)+)\(\s*\d+\s*\)", clean, re.IGNORECASE | re.MULTILINE)
+    for summary in summaries:
+        for count, status in re.findall(r"(\d+)\s+(passed|failed)\b", summary.group(1), re.IGNORECASE):
+            if status.lower() == "passed":
+                passed += int(count)
+            else:
+                failed += int(count)
     return {"passed": passed, "failed": failed}
 
 

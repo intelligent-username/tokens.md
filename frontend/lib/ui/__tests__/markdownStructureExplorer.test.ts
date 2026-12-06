@@ -85,7 +85,7 @@ describe("Markdown structure explorer", () => {
     expect(screen.getByRole("button", { name: "Structure", pressed: true })).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Résumé 😀" })).toBeNull();
 
-    const duplicate = within(outline).getByRole("button", { name: /Heading 3 Line 7 Repeat/ });
+    const duplicate = within(outline).getByRole("button", { name: /^Heading 3\s*Line 7\s*Repeat$/ });
     duplicate.focus();
     await user.keyboard("{Enter}");
     expect(document.activeElement).toBe(targets[3]);
@@ -161,7 +161,8 @@ describe("Markdown structure explorer", () => {
     await user.click(await screen.findByRole("button", { name: "Reading" }));
     expect(container.querySelector("script, img, [onerror], [onclick]")).toBeNull();
     expect(container.querySelector('a[href^="javascript:"]')).toBeNull();
-    const unsafe = screen.getByText("unsafe").closest("a");
+    const reading = within(screen.getByRole("heading", { name: "Safe reading" }).parentElement!);
+    const unsafe = reading.getByText("unsafe", { selector: "a" });
     expect(unsafe).toBeTruthy();
     expect(unsafe?.getAttribute("href") || "").toBe("");
     const safe = screen.getByRole("link", { name: "safe" });
