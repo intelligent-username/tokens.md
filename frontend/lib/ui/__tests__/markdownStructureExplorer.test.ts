@@ -51,6 +51,7 @@ describe("Markdown structure explorer", () => {
     ].join("\r\n");
     const fetcher = vi.fn(async () => source);
     const { container } = render(React.createElement(MarkdownStructureExplorer, { outputs: [a], fetcher }));
+    expect(screen.getByRole("heading", { name: "Content", level: 2 })).toBeTruthy();
     const outline = await screen.findByRole("region", { name: "Passage outline" });
     const targets = Array.from(container.querySelectorAll<HTMLElement>("[data-passage-kind]"));
     const expected = [
@@ -104,7 +105,8 @@ describe("Markdown structure explorer", () => {
     expect(within(targets[0].parentElement!).getByText("Final readable paragraph Ω.")).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "code, not a heading" })).toBeNull();
 
-    await user.click(screen.getByRole("button", { name: "Outline" }));
+    screen.getByRole("button", { name: "Structure" }).focus();
+    await user.keyboard("{Enter}");
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Structure" }));
     expect(targets[3].hasAttribute("data-selected")).toBe(false);
     await user.click(within(screen.getByRole("group", { name: "Passage map" })).getByRole("button", { name: /Read table,/ }));
@@ -140,7 +142,7 @@ describe("Markdown structure explorer", () => {
     const reading = within(readingNodes[0].parentElement!);
     expect(reading.getByText("Paragraph 1.")).toBeTruthy();
     expect(reading.getByText("Paragraph 101.")).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Outline" }));
+    await user.click(screen.getByRole("button", { name: "Structure" }));
     expect(screen.getByText("Showing passages 97–101 of 101")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Previous" }));
     expect(screen.getByText("Showing passages 49–96 of 101")).toBeTruthy();

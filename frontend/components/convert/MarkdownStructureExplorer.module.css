@@ -9,9 +9,9 @@
 
 .header {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  align-items: start;
-  gap: 24px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 20rem);
+  align-items: center;
+  gap: 16px;
 }
 
 .header h2 {
@@ -23,7 +23,9 @@
 }
 
 .outputField {
-  display: grid;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
   min-width: 0;
   gap: 8px;
   font-size: 13px;
@@ -34,7 +36,8 @@
 }
 
 .outputField select {
-  width: 100%;
+  width: auto;
+  max-width: 100%;
   min-width: 0;
   min-height: 44px;
   padding: 8px 12px;
@@ -43,12 +46,6 @@
   background: var(--color-input);
   color: var(--color-foreground);
   font: inherit;
-}
-
-.outputName {
-  margin: 0;
-  overflow-wrap: anywhere;
-  color: var(--color-muted-foreground);
 }
 
 .viewBar {
@@ -90,9 +87,7 @@
   background: var(--color-secondary);
 }
 
-.viewHint,
 .lines,
-.readingToolbar,
 .pagination {
   color: var(--color-muted-foreground);
   font-size: 12px;
@@ -101,6 +96,16 @@
 .structure[hidden],
 .reading[hidden] {
   display: none;
+}
+
+.structure:not([hidden]),
+.reading:not([hidden]) {
+  animation: viewEnter 160ms ease-out;
+}
+
+@keyframes viewEnter {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 .structureLayout {
@@ -354,14 +359,6 @@
   min-width: 0;
 }
 
-.readingToolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 16px;
-}
-
 .readingDocument {
   min-width: 0;
   max-height: 48rem;
@@ -467,6 +464,10 @@
     gap: 16px;
   }
 
+  .outputField {
+    justify-content: flex-start;
+  }
+
   .planes {
     perspective: none;
   }
@@ -503,6 +504,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .structure:not([hidden]),
+  .reading:not([hidden]) {
+    animation: none;
+  }
+
   .plane {
     transition: none;
   }

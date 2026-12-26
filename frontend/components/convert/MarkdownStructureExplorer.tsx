@@ -189,7 +189,6 @@ function PassageMap({
 function LoadedDocument({ content }: { content: string }) {
   const prefix = useId();
   const readingRef = useRef<HTMLDivElement>(null);
-  const structureButtonRef = useRef<HTMLButtonElement>(null);
   const [view, setView] = useState<"structure" | "reading">("structure");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [page, setPage] = useState(0);
@@ -224,10 +223,6 @@ function LoadedDocument({ content }: { content: string }) {
     setSelectedId(id);
     setView("reading");
   };
-  const showStructure = () => {
-    setView("structure");
-    structureButtonRef.current?.focus({ preventScroll: true });
-  };
   const start = structure && structure.total > 0 ? structure.page * STRUCTURE_PAGE_SIZE + 1 : 0;
   const end = structure ? Math.min((structure.page + 1) * STRUCTURE_PAGE_SIZE, structure.total) : 0;
 
@@ -236,7 +231,6 @@ function LoadedDocument({ content }: { content: string }) {
       <div className={styles.viewBar}>
         <div className={styles.viewGroup} role="group" aria-label="Markdown view">
           <button
-            ref={structureButtonRef}
             type="button"
             aria-pressed={view === "structure"}
             onClick={() => setView("structure")}
@@ -247,7 +241,6 @@ function LoadedDocument({ content }: { content: string }) {
             Reading
           </button>
         </div>
-        <span className={styles.viewHint}>{view === "structure" ? "Explore rendered blocks" : "Complete Markdown output"}</span>
       </div>
 
       <div hidden={view !== "structure"} className={styles.structure}>
@@ -307,10 +300,6 @@ function LoadedDocument({ content }: { content: string }) {
 
       {/* Visibility belongs outside the memoized render, preserving its DOM and copy state. */}
       <div hidden={view !== "reading"} className={styles.reading}>
-        <div className={styles.readingToolbar}>
-          <button type="button" className={styles.control} onClick={showStructure}>Outline</button>
-          <span>Full document</span>
-        </div>
         <p className={styles.imagePolicy}>Images are not loaded automatically. Their alternative text is preserved.</p>
         <ReadingDocument content={content} prefix={prefix} rootRef={readingRef} />
       </div>
@@ -389,7 +378,7 @@ export function MarkdownStructureExplorer({
   return (
     <section className={styles.explorer} aria-labelledby={`${id}-title`}>
       <header className={styles.header}>
-        <h2 id={`${id}-title`}>Explore Markdown</h2>
+        <h2 id={`${id}-title`}>Content</h2>
         {selectedOutput ? (
           <div className={styles.outputField}>
             <label htmlFor={`${id}-output`}>Output</label>
@@ -404,7 +393,6 @@ export function MarkdownStructureExplorer({
                 </option>
               ))}
             </select>
-            <p className={styles.outputName}>{selectedOutput.name || "Markdown output"}</p>
           </div>
         ) : null}
       </header>
