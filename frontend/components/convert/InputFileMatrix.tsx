@@ -98,6 +98,7 @@ export function InputFileMatrix({ files, convertedMap, uploadMetaMap, unconverte
             isConverting={isConverting}
             isDone={isDone}
             mergeMode={mergeMode}
+            running={running}
             sessionId={sessionId}
             onRemoveFile={() => onRemoveFile(i)}
             barRef={(el) => {

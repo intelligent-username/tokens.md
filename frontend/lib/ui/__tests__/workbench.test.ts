@@ -1,20 +1,24 @@
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import copy from "@/lib/copy";
 import { ConvertWorkspace } from "@/components/workspaces/ConvertWorkspace";
 import { FileMatrixRow } from "@/components/convert/FileMatrixRow";
+import { MergeResultPill } from "@/components/convert/MergeResultPill";
 import { useConvertRunner, type UseConvertRunnerOptions } from "@/components/convert/useConvertRunner";
 
 vi.mock("@/components/convert/useConvertRunner", () => ({ useConvertRunner: vi.fn() }));
 vi.mock("@/components/convert/InputFileMatrix", () => ({ InputFileMatrix: () => null }));
-vi.mock("@/components/convert/FileFlowStream", () => ({ FileFlowStream: () => null }));
+vi.mock("@/lib/hooks/useReducedMotion", () => ({ useReducedMotion: () => true }));
+vi.mock("@/components/convert/FileFlowStream", () => ({ FileFlowStream: () => null, MergeFunnel: () => null }));
 vi.mock("@/components/convert/ResultClipButton", () => ({
-  ResultClipButton: () => null,
+  ResultClipButton: () => React.createElement("button", { "aria-label": "Copy Markdown" }),
   TotalCompressionPill: () => null,
 }));
-vi.mock("@/components/ui/MarkdownPreviewButton", () => ({ MarkdownPreviewButton: () => null }));
+vi.mock("@/components/ui/MarkdownPreviewButton", () => ({
+  MarkdownPreviewButton: () => React.createElement("button", { "aria-label": "Preview Markdown" }),
+}));
 
 let running: boolean;
 const run = vi.fn();
@@ -85,7 +89,7 @@ describe("conversion workbench", () => {
       fileKey: inputName,
       resultItem: {
         file_id: "source-id", name: inputName, output_name: outputName,
-        output_file_id: "output-id", source_tokens: 100, target_tokens: 75, percent: 25,
+        output_file_id: "output-id", source_tokens: 100, target_tokens: 75, percent: -25,
       },
       isConverting: false,
       isDone: true,
@@ -99,5 +103,100 @@ describe("conversion workbench", () => {
     expect(download.hasAttribute("download")).toBe(true);
     expect(download.getAttribute("href")).toContain("output-id");
     expect(screen.getByRole("button", { name: `Remove ${inputName}` })).toBeTruthy();
+  });
+
+  it.each([[-25, "−25.0%"], [25, "+25.0%"], [0, "0.0%"]])(
+    "displays signed token change %s",
+    async (percent, expected) => {
+      const { FileFlowStream } = await vi.importActual<typeof import("@/components/convert/FileFlowStream")>(
+        "@/components/convert/FileFlowStream",
+      );
+      render(React.createElement(FileFlowStream, { converting: false, done: true, percent }));
+      expect(screen.getByText(expected)).toBeTruthy();
+    },
+  );
+
+  it.each([false, true])("updates the same live region through conversion (merge: %s)", (mergeMode) => {
+    const props = {
+      file: new File(["content"], "source.txt"),
+      fileKey: "source.txt",
+      isConverting: false,
+      isDone: false,
+      mergeMode,
+      sessionId: "session",
+      onRemoveFile: vi.fn(),
+    };
+    const { rerender } = render(React.createElement(FileMatrixRow, props));
+    const liveRegion = screen.getByText("source.txt: Awaiting convert");
+    expect(liveRegion.getAttribute("aria-live")).toBe("polite");
+    expect(liveRegion.getAttribute("aria-atomic")).toBe("true");
+    rerender(React.createElement(FileMatrixRow, { ...props, isConverting: true }));
+    expect(screen.getByText("source.txt: Converting")).toBe(liveRegion);
+    rerender(React.createElement(FileMatrixRow, { ...props, isDone: true }));
+    expect(screen.getByText("source.txt: Converted")).toBe(liveRegion);
+  });
+
+  it.each([false, true])("locks all rows during a run (merge: %s)", async (mergeMode) => {
+    const { InputFileMatrix } = await vi.importActual<typeof import("@/components/convert/InputFileMatrix")>(
+      "@/components/convert/InputFileMatrix",
+    );
+    const completed = new File(["done"], "done.txt");
+    const pending = new File(["new"], "new.txt");
+    const onRemoveFile = vi.fn();
+    const props = {
+      files: [completed, pending],
+      convertedMap: {
+        "done.txt": {
+          file_id: "source", name: "done.txt", output_name: "done.md",
+          output_file_id: "output", source_tokens: 100, target_tokens: 75, percent: -25,
+        },
+      },
+      uploadMetaMap: {},
+      unconvertedFiles: [pending],
+      mergeMode,
+      mergeResult: null,
+      running: true,
+      sessionId: "session",
+      getFileKey: (file: File) => file.name,
+      onRemoveFile,
+      onClearAll: vi.fn(),
+    };
+    const { container, rerender } = render(React.createElement(InputFileMatrix, props));
+    const buttons = [completed, pending].map((file) => screen.getByRole("button", { name: `Remove ${file.name}` }) as HTMLButtonElement);
+    expect(buttons.every((button) => button.disabled)).toBe(true);
+    await userEvent.setup().click(buttons[0]);
+    expect(onRemoveFile).not.toHaveBeenCalled();
+    expect(container.querySelectorAll('[aria-live="polite"][aria-atomic="true"]')).toHaveLength(2);
+    expect(screen.getByText(`new.txt: Converting`).className).toContain("sr-only");
+    expect(screen.queryByText("Converting…")).toBeNull();
+    if (!mergeMode) {
+      expect(screen.getByText("done.txt: Converted")).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Copy Markdown" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Preview Markdown" })).toBeTruthy();
+      const pendingRow = buttons[1].parentElement?.parentElement as HTMLElement;
+      expect(within(pendingRow).queryByRole("button", { name: "Copy Markdown" })).toBeNull();
+      expect(within(pendingRow).queryByRole("button", { name: "Preview Markdown" })).toBeNull();
+    } else {
+      expect(screen.getByText("done.txt: Converting")).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Copy Markdown" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Preview Markdown" })).toBeNull();
+    }
+    rerender(React.createElement(InputFileMatrix, { ...props, running: false }));
+    expect(buttons.every((button) => !button.disabled)).toBe(true);
+    expect(screen.getByText("new.txt: Awaiting convert")).toBeTruthy();
+  });
+
+  it("retains merged output copy and preview controls after conversion", () => {
+    render(React.createElement(MergeResultPill, {
+      files: [new File(["source"], "source.txt")],
+      mergeResult: {
+        output_file_id: "merged-id", output_name: "merged.md",
+        source_tokens: 100, target_tokens: 75, percent: -25,
+      },
+      sessionId: "session",
+    }));
+    expect(screen.getByRole("button", { name: "Copy Markdown" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Preview Markdown" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Download merged Markdown file" })).toBeTruthy();
   });
 });

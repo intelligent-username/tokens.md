@@ -19,6 +19,7 @@ export interface FileMatrixRowProps {
   isConverting: boolean;
   isDone: boolean;
   mergeMode: boolean;
+  running?: boolean;
   sessionId: string | null;
   onRemoveFile: () => void;
   barRef?: Ref<HTMLDivElement>;
@@ -37,7 +38,7 @@ function FileName({ name, className }: { name: string; className?: string }) {
   );
 }
 
-export function FileMatrixRow({ file, fileKey, resultItem, meta, isConverting, isDone, mergeMode, sessionId, onRemoveFile, barRef }: FileMatrixRowProps) {
+export function FileMatrixRow({ file, fileKey, resultItem, meta, isConverting, isDone, mergeMode, running = false, sessionId, onRemoveFile, barRef }: FileMatrixRowProps) {
   return (
     <div key={fileKey} className={cn("relative grid min-w-0 items-center gap-4 rounded-card border border-border/60 bg-card/60 p-4", mergeMode ? "grid-cols-[minmax(0,1fr)_64px] sm:grid-cols-[minmax(0,1fr)_minmax(0,3fr)]" : "grid-cols-1 md:grid-cols-3")}>
       {/* Left Card: Input File with clean accessible remove button */}
@@ -46,6 +47,7 @@ export function FileMatrixRow({ file, fileKey, resultItem, meta, isConverting, i
         <button
           type="button"
           onClick={onRemoveFile}
+          disabled={running}
           aria-label={`Remove ${file.name}`}
           className="row-start-2 -ml-2 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-muted/60 text-muted-foreground hover:bg-destructive/15 hover:text-destructive transition-colors"
         >
@@ -53,7 +55,7 @@ export function FileMatrixRow({ file, fileKey, resultItem, meta, isConverting, i
         </button>
         <div className="col-start-2 row-start-2 flex min-w-0 items-center gap-2">
           <span className={cn("h-2 w-2 shrink-0 rounded-full", isDone ? "bg-primary" : isConverting ? "bg-primary/60" : "bg-muted-foreground/60")} aria-hidden="true" />
-          <span className="sr-only">{isDone ? "Converted" : isConverting ? "Converting" : "Awaiting convert"}</span>
+          <span className="sr-only" aria-live="polite" aria-atomic="true">{file.name}: {isDone ? "Converted" : isConverting ? "Converting" : "Awaiting convert"}</span>
         </div>
         <div className="col-start-2 row-start-3 flex items-baseline gap-2 whitespace-nowrap font-mono text-[11px] tabular-nums text-muted-foreground">
           <span>{formatBytes(file.size)}</span>
