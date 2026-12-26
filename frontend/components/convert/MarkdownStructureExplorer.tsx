@@ -248,7 +248,7 @@ function LoadedDocument({ content }: { content: string }) {
             Structure
           </button>
           <button type="button" aria-pressed={view === "reading"} onClick={() => setView("reading")}>
-            Reading
+            Content
           </button>
         </div>
       </div>
@@ -257,7 +257,7 @@ function LoadedDocument({ content }: { content: string }) {
         {!structure ? (
           <p className={styles.message}>Indexing rendered passages…</p>
         ) : structure.total === 0 ? (
-          <p className={styles.message}>No heading, paragraph, table or code passages to outline. Open Reading to view the complete output.</p>
+          <p className={styles.message}>No heading, paragraph, table or code passages to outline. Open Content to view the complete output.</p>
         ) : (
           <div className={styles.structureLayout}>
             <PassageMap structure={structure} selectedId={selectedId} selectPassage={selectPassage} />
