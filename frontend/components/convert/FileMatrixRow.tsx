@@ -54,7 +54,6 @@ export function FileMatrixRow({ file, fileKey, resultItem, meta, isConverting, i
         <div className="col-start-2 row-start-2 flex min-w-0 items-center gap-2">
           <span className={cn("h-2 w-2 shrink-0 rounded-full", isDone ? "bg-primary" : isConverting ? "bg-primary/60" : "bg-muted-foreground/60")} aria-hidden="true" />
           <span className="sr-only">{isDone ? "Converted" : isConverting ? "Converting" : "Awaiting convert"}</span>
-          {mergeMode && isConverting ? <span className="text-xs text-muted-foreground">Converting…</span> : null}
         </div>
         <div className="col-start-2 row-start-3 flex items-baseline gap-2 whitespace-nowrap font-mono text-[11px] tabular-nums text-muted-foreground">
           <span>{formatBytes(file.size)}</span>
