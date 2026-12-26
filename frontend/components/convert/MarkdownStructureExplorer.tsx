@@ -189,6 +189,9 @@ function PassageMap({
 function LoadedDocument({ content }: { content: string }) {
   const prefix = useId();
   const readingRef = useRef<HTMLDivElement>(null);
+  const previousRef = useRef<HTMLButtonElement>(null);
+  const nextRef = useRef<HTMLButtonElement>(null);
+  const boundaryFocus = useRef<"previous" | "next" | null>(null);
   const [view, setView] = useState<"structure" | "reading">("structure");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [page, setPage] = useState(0);
@@ -200,6 +203,13 @@ function LoadedDocument({ content }: { content: string }) {
     setStructure(next);
     if (next.page !== page) setPage(next.page);
   }, [content, page]);
+
+  useEffect(() => {
+    if (!structure || structure.page !== page || !boundaryFocus.current) return;
+    const target = boundaryFocus.current === "previous" ? previousRef.current : nextRef.current;
+    boundaryFocus.current = null;
+    target?.focus({ preventScroll: true });
+  }, [page, structure]);
 
   useEffect(() => {
     const root = readingRef.current;
@@ -276,19 +286,28 @@ function LoadedDocument({ content }: { content: string }) {
               </ol>
               <nav className={styles.pagination} aria-label="Outline pages">
                 <button
+                  ref={previousRef}
                   type="button"
                   className={styles.control}
                   disabled={structure.page === 0}
-                  onClick={() => setPage((current) => Math.max(0, current - 1))}
+                  onClick={() => {
+                    if (structure.page === 1) boundaryFocus.current = "next";
+                    setPage((current) => Math.max(0, current - 1));
+                  }}
                 >
                   Previous
                 </button>
-                <span>Page {structure.page + 1} of {Math.ceil(structure.total / STRUCTURE_PAGE_SIZE)}</span>
+                <span aria-live="polite" aria-atomic="true">Page {structure.page + 1} of {Math.ceil(structure.total / STRUCTURE_PAGE_SIZE)}</span>
                 <button
+                  ref={nextRef}
                   type="button"
                   className={styles.control}
                   disabled={end === structure.total}
-                  onClick={() => setPage((current) => Math.min(Math.ceil(structure.total / STRUCTURE_PAGE_SIZE) - 1, current + 1))}
+                  onClick={() => {
+                    const lastPage = Math.ceil(structure.total / STRUCTURE_PAGE_SIZE) - 1;
+                    if (structure.page + 1 === lastPage) boundaryFocus.current = "previous";
+                    setPage((current) => Math.min(lastPage, current + 1));
+                  }}
                 >
                   Next
                 </button>
