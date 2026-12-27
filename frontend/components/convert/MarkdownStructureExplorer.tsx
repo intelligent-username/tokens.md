@@ -11,12 +11,15 @@ import {
   type RefObject,
 } from "react";
 import ReactMarkdown, { type Components, type ExtraProps } from "react-markdown";
-import remarkGfm from "remark-gfm";
 import {
   fetchMarkdownText,
   type MarkdownFetcher,
   type PreviewableOutput,
 } from "@/lib/hooks/useMarkdownPreview";
+import {
+  explorerRehypePlugins,
+  explorerRemarkPlugins,
+} from "@/lib/utils/explorerMarkdown";
 import {
   collectStructurePage,
   MAX_STRUCTURE_PLANES,
@@ -28,7 +31,7 @@ import {
 } from "@/lib/utils/markdownStructure";
 import { PreBlock } from "@/components/ui/markdown/CodeBlock";
 import { markdownComponents } from "@/components/ui/markdown/MarkdownComponents";
-import { mdStyle } from "@/components/ui/markdown/styles";
+import { linkStyle, mdStyle } from "@/components/ui/markdown/styles";
 import styles from "./MarkdownStructureExplorer.module.css";
 
 export interface MarkdownStructureExplorerProps {
@@ -74,6 +77,17 @@ export function createPassageComponents(prefix: string): Components {
   const SharedTable = markdownComponents.table;
   return {
     ...markdownComponents,
+    a: ({ node, children, ...props }) => {
+      const footnote = node?.properties.dataFootnoteRef !== undefined ||
+        node?.properties.dataFootnoteBackref !== undefined;
+      if (footnote && typeof props.href === "string" && props.href.startsWith("#")) {
+        return <a {...props} style={linkStyle}>{children}</a>;
+      }
+      const SharedLink = markdownComponents.a;
+      return typeof SharedLink === "function"
+        ? <SharedLink {...props} node={node}>{children}</SharedLink>
+        : <a {...props}>{children}</a>;
+    },
     // Reading mounts while hidden. Never forward an image URL to the DOM,
     // including same-origin/localhost URLs; descriptions remain readable.
     img: ({ alt }) => (
@@ -117,9 +131,14 @@ const ReadingDocument = memo(function ReadingDocument({
   rootRef: RefObject<HTMLDivElement | null>;
 }) {
   const components = useMemo(() => createPassageComponents(prefix), [prefix]);
+  const rehypePlugins = useMemo(() => explorerRehypePlugins(prefix), [prefix]);
   return (
     <div ref={rootRef} className={styles.readingDocument} style={mdStyle}>
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
+      <ReactMarkdown
+        remarkPlugins={explorerRemarkPlugins}
+        rehypePlugins={rehypePlugins}
+        components={components}
+      >
         {content}
       </ReactMarkdown>
     </div>

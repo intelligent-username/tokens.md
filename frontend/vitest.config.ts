@@ -8,6 +8,7 @@ export default defineConfig({
     setupFiles: ["./lib/api/__tests__/setup.ts"],
     include: [
       "lib/**/__tests__/**/*.test.ts",
+      "lib/**/__tests__/**/*.test.tsx",
       "lib/hooks/__tests__/**/*.test.ts"
     ],
     coverage: {
