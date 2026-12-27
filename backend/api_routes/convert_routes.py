@@ -9,11 +9,10 @@ from pathlib import Path
 
 from fastapi import APIRouter, Request
 
-from src.support.budget import prune_to_budget
 from src.delta import compute_delta_summary
-from src.fetch import fetch_url
 from src.handlers.repo import RepoConverter
 from src.merger import merge_files, resolve_to_markdown
+from src.support.budget import prune_to_budget
 from src.support.registry import UnsupportedFormatError, convert_file
 from src.tokenizer import DEFAULT_ENCODING, count_raw_file_tokens, count_tokens, count_tokens_in_file, delta_percent
 
@@ -34,6 +33,9 @@ def convert(req: ConvertRequest, request: Request) -> ConvertResponse:
     if req.options.extensions:
         exts = {ext if ext.startswith(".") else f".{ext}" for ext in req.options.extensions}
         targets = [(fid, path) for fid, path in targets if path.suffix.lower() in exts]
+    stems = [path.stem.casefold() for _, path in targets]
+    if len(stems) != len(set(stems)):
+        raise ApiError(HTTP_BAD_REQUEST, ERR_BAD_REQUEST, "Cannot convert inputs with duplicate output names; rename the files or convert them separately.")
     kwargs = _convert_kwargs(req.options)
 
     def _process_target(item: tuple[str | None, Path]) -> ConvertItem:
@@ -124,6 +126,8 @@ def delta(req: DeltaRequest) -> DeltaResponse:
 
 @router.post("/fetch", response_model=FetchResponse)
 def fetch(req: FetchRequest, request: Request) -> FetchResponse:
+    from src.fetch import fetch_url
+
     ws = Workspace(req.session_id) if req.session_id else Workspace()
     ua = req.user_agent or request.headers.get("user-agent")
     client_ip = request.client.host if request.client else "unknown"
