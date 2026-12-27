@@ -15,19 +15,19 @@ import bz2
 import gzip
 import io
 import json
-import os
 import shutil
 import sys
 import tarfile
 import zipfile
 from email.message import EmailMessage
+from importlib import import_module
 from pathlib import Path
 
 # Add project root to sys.path so DEFAULT_REGISTRY can be imported
 ROOT_DIR = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT_DIR))
 
-from src.registry import DEFAULT_REGISTRY
+DEFAULT_REGISTRY = import_module("src.registry").DEFAULT_REGISTRY
 
 DUMMIES_DIR = Path(__file__).resolve().parent
 CANONICAL_DIR = DUMMIES_DIR / "canonical"
@@ -216,7 +216,7 @@ def generate_format_dummies() -> None:
         elif ext == ".tex":
             dummy_path.write_text(f"\\documentclass{{article}}\n\\begin{{document}}\n\\section*{{Book the First---Recalled to Life}}\nRecord #10492: Amount = \\$94,821.50\n$E = mc^2$\n{VERBATIM_MARKER}\n\\end{{document}}\n", encoding="utf-8")
         elif ext == ".ipynb":
-            notebook = {"cells": [{"cell_type": "markdown", "source": ["# Book the First—Recalled to Life\n", "E = mc^2"]}, {"cell_type": "code", "source": ["# Record #10492\n", f"marker = '{VERBATIM_MARKER}'"]}], "metadata": {}, "nbformat": 4, "nbformat_minor": 2}
+            notebook = {"cells": [{"cell_type": "markdown", "metadata": {}, "source": ["# Book the First—Recalled to Life\n", "E = mc^2"]}, {"cell_type": "code", "metadata": {}, "source": ["# Record #10492\n", f"marker = '{VERBATIM_MARKER}'"], "outputs": [], "execution_count": None}], "metadata": {}, "nbformat": 4, "nbformat_minor": 2}
             dummy_path.write_text(json.dumps(notebook), encoding="utf-8")
         elif ext == ".eml":
             msg = EmailMessage()
@@ -269,7 +269,8 @@ def generate_format_dummies() -> None:
         elif ext == ".ods":
             from odf import text as odftext
             from odf.opendocument import OpenDocumentSpreadsheet
-            from odf.table import Table as OdfTable, TableCell, TableRow
+            from odf.table import Table as OdfTable
+            from odf.table import TableCell, TableRow
             doc = OpenDocumentSpreadsheet()
             tbl = OdfTable()
             tr = TableRow()
