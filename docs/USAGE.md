@@ -36,6 +36,7 @@ tmd convert docs/ -e pdf,docx,html
 tmd convert report.pdf --strip-headers-footers
 tmd convert report.pdf --write-images --image-path imgs/
 tmd convert report.pdf --pages 0,1,2
+tmd convert report.pdf --page-separators
 tmd convert docs/ --clip
 ```
 
@@ -51,9 +52,28 @@ tmd convert docs/ --clip
 | `--write-images` | off | Extract embedded images to disk |
 | `--image-path DIR` | auto | Where to write extracted images |
 | `--pages` | all | Comma-separated zero-based page indices (e.g. `0,1,4`) |
+| `--page-separators` | off | Mark supported page or slide boundaries in Markdown |
 | `--clip` | off | Direct pipe: copy converted Markdown straight to clipboard without writing files to disk |
 
 Unsupported formats exit with code `1` and print a clear message. If a required optional package is missing, the error tells you exactly what to install.
+
+### Page separators
+
+Use `--page-separators` with `convert` or `merge`, or enable **Page separators** in the upload settings of the web UI. The option is off by default. For example:
+
+```markdown
+=========== Page 1 ================
+
+First page content.
+
+=========== Page 2 ================
+
+Second page content.
+```
+
+PDF and other paginated PyMuPDF inputs use their extracted page boundaries; PPTX uses slide boundaries. DOCX starts at page 1 and follows explicit page breaks and page-break-before paragraphs in the document body. It does not calculate automatic layout pagination, and breaks inside tables are not tracked. Other formats, including plain text, do not gain inferred pages. Page numbers are one-based original numbers, reset per input; PDF page selection uses zero-based indices. Existing file separators remain unchanged.
+
+Markers count toward token budgets and may be removed by pruning. In a `--dedup` merge with this option enabled, repeated page markers are retained. `--no-convert` uses raw input and does not insert markers.
 
 ---
 
@@ -140,6 +160,44 @@ Binary files are skipped automatically.
 
 ---
 
+## `tmd combine`: join PDFs or images without Markdown
+
+Use `combine` to create one PDF from PDFs, or one horizontal image from images. Unlike `tmd merge`, it does not convert inputs to Markdown, add a table of contents, or count tokens.
+
+```bash
+tmd combine chapter2.pdf chapter1.pdf -o book.pdf
+tmd combine left.jpg middle.png right.gif -o strip
+tmd combine left.png right.png -o strip --format png
+tmd combine left.png right.png -o strip.png --format png --border 4
+```
+
+| Argument or flag | Default | Meaning |
+|---|---|---|
+| `INPUTS...` | (required) | At least two explicit, existing files, all PDFs or all images |
+| `-o, --output FILE` | (required) | New output path; its parent directory must already exist |
+| `--format FORMAT` | inferred from output suffix, or `webp` for extensionless image output | `pdf`, `png`, or `webp`; must agree with any supplied suffix |
+| `--border PIXELS` | `0` | Non-negative integer width of the black separator between images |
+
+Inputs are used exactly in the order supplied, including duplicates. PDF pages retain their order within each input; images appear left to right. PDF and image inputs cannot be mixed. The destination must not already exist or refer to an input: `combine` never overwrites it. Publication requires filesystem support for hard links; if it cannot publish without overwriting, the command fails.
+
+### Images
+
+Supported input suffixes are `.bmp`, `.gif`, `.jpeg`, `.jpg`, `.png`, `.tif`, `.tiff`, and `.webp` (case-insensitive), with a supported decoded image format. Output is lossless WebP or PNG; JPEG output is not supported. For an extensionless image output, `.webp` is appended by default, or `.png` or `.webp` is appended to match `--format`. An explicit suffix determines the format and must match `--format` when supplied. Collision and input-alias checks apply to the final filename. Lossless output preserves the decoded pixels; it cannot undo losses already present in a JPEG input.
+
+The first frame of a GIF or other multi-frame image is used. EXIF orientation is applied before composition. Images are converted to RGBA, retain alpha, and are placed at native size, top-aligned, with transparent padding below shorter images. A border is opaque black, runs the full canvas height, and appears only between images. The output width is the sum of image widths plus `border × (number of inputs − 1)`; the height is the tallest image. Image metadata is not carried into the new image.
+
+Image combining accepts at most 64 inputs, 40 million pixels per input, 64 million total input pixels, and 64 million canvas pixels. WebP output is additionally limited to 16,383 pixels in each dimension. High-depth `I`, `F`, and `I;16` image modes are rejected rather than reduced to RGBA. The requested encoder must be available.
+
+### PDFs
+
+PDF inputs require a `.pdf` output. Pages are copied without rasterization or text extraction and saved with lossless stream compression. The result is not necessarily smaller or byte-identical to its inputs. Page count and geometry are checked before publication.
+
+Document metadata fields and XMP metadata must match across inputs; conflicting metadata or an XMP read failure causes rejection rather than silently dropping it. Encrypted, repaired, or empty PDFs are rejected, as are detected unsupported features such as forms, signatures, links, outlines, attachments, JavaScript and other actions, page labels, structural tags, and optional-content layers. Some other document-level features are also rejected when detected.
+
+**Safety:** Combining is not sanitization and does not certify a PDF as safe to open. The checks do not guarantee detection of every dangerous or unsupported feature; treat unfamiliar inputs and the resulting PDF as untrusted.
+
+---
+
 ## `tmd merge`: combine files into one document
 
 Merges multiple files into a single Markdown document with a Table of Contents and `=== FILE: <name> ===` section separators. Non-Markdown inputs are converted first. Intermediate conversions share an isolated single temporary directory that is automatically cleaned up when the merge completes.
@@ -151,6 +209,7 @@ tmd merge input/ --loc=outputs --output=mega.md
 tmd merge input/ --recursive
 tmd merge input/ -o mega.md --no-toc
 tmd merge input/ -o mega.md --dedup
+tmd merge input/ -o mega.md --page-separators
 tmd merge input/ -o mega.md --no-convert
 tmd merge input/ -o mega.md --budget 4000
 tmd merge input/ -o mega.md --delta
@@ -164,6 +223,7 @@ tmd merge input/ -o mega.md --delta
 | `-r, --recursive` | off | Recurse into subdirectories |
 | `--no-toc` | off | Skip the generated Table of Contents |
 | `--dedup` | off | Remove exact duplicate lines (order preserved) |
+| `--page-separators` | off | Mark supported page or slide boundaries in converted sources |
 | `--keep-boilerplate` | off | Keep repeating page furniture in converted sources (headers, footers, page numbers) |
 | `--no-convert` | off | Use raw file contents instead of converting first |
 | `--encoding NAME` | `o200k_base` | tiktoken encoding for token counting |
