@@ -36,6 +36,8 @@ def _convert_kwargs(opts: Any) -> dict[str, Any]:
     pages = getattr(opts, "pages", None)
     if pages:
         kwargs["pages"] = pages
+    if getattr(opts, "page_separators", False):
+        kwargs["page_separators"] = True
     return kwargs
 
 

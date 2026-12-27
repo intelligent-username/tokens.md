@@ -17,6 +17,7 @@ class MergeOptions(BaseModel):
     write_images: bool = False
     image_path: str | None = None
     pages: list[int] | None = None
+    page_separators: bool = False
 
 
 class MergeRequest(BaseModel):

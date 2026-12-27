@@ -121,6 +121,7 @@ Convert uploaded files to Markdown.
     "write_images": false,
     "image_path": null,
     "pages": null,
+    "page_separators": false,
     "extensions": null
   },
   "path": null
@@ -134,6 +135,7 @@ Convert uploaded files to Markdown.
 | `options.write_images` | bool | Default `false` |
 | `options.image_path` | string or null | Output path for extracted images |
 | `options.pages` | `int[]` or null | Zero-based page indices to include |
+| `options.page_separators` | bool | Default `false`; add supported page or slide markers |
 | `options.extensions` | `string[]` or null | Filter input files by extension |
 | `path` | string or null | Server-side path. Requires `allow_local_paths`. |
 
@@ -165,6 +167,20 @@ Convert uploaded files to Markdown.
 
 `status` is `"done"` or `"error"`. `percent` is negative when conversion reduces the token count. `output_size` is in bytes.
 
+When `page_separators` is true, supported page boundaries appear in the Markdown output, for example:
+
+```markdown
+=========== Page 1 ================
+
+First page content.
+
+=========== Page 2 ================
+
+Second page content.
+```
+
+PDF and other paginated PyMuPDF inputs use extracted page boundaries, and PPTX uses slide boundaries. DOCX marks the start and explicit page breaks or page-break-before paragraphs in the document body; it does not calculate automatic layout pagination or track breaks inside tables. Other formats, including plain text, do not gain inferred pages. Numbers are one-based original page or slide numbers and reset per input; `pages` uses zero-based indices.
+
 ---
 
 ### POST /api/merge
@@ -189,7 +205,8 @@ Merge multiple files into a single Markdown output.
     "strip_headers_footers": false,
     "write_images": false,
     "image_path": null,
-    "pages": null
+    "pages": null,
+    "page_separators": false
   },
   "path": null
 }
@@ -205,6 +222,7 @@ Merge multiple files into a single Markdown output.
 | `options.dedup` | bool | Default `false` |
 | `options.no_toc` | bool | Default `false` |
 | `options.delta` | bool | Default `false` |
+| `options.page_separators` | bool | Default `false`; add supported page or slide markers to converted sources |
 | `path` | string or null | Server-side path. Requires `allow_local_paths`. |
 
 **Response:**
@@ -235,6 +253,8 @@ Merge multiple files into a single Markdown output.
 ```
 
 `prune` is `null` when no budget was set. `delta_entries` is `null` when `delta` was not requested.
+
+Page markers count toward the budget and may be pruned. When both `page_separators` and `dedup` are true, repeated markers are retained. With `no_convert`, inputs are read as-is and no markers are inserted.
 
 ---
 
