@@ -83,10 +83,11 @@ export function InputFileMatrix({ files, convertedMap, uploadMetaMap, unconverte
 
       {files.map((file, i) => {
         const key = getFileKey(file);
-        const resultItem = convertedMap[key];
+        const resultItem = mergeMode ? undefined : convertedMap[key];
         const meta = uploadMetaMap[key];
         const isConverting = running && (mergeMode || unconvertedFiles.length === 0 || unconvertedFiles.includes(file));
-        const isDone = !isConverting && Boolean(resultItem || mergeResult);
+        const isFailed = !isConverting && Boolean(resultItem && (resultItem.status === "error" || resultItem.error));
+        const isDone = !isConverting && !isFailed && Boolean(mergeMode ? mergeResult : resultItem);
 
         return (
           <FileMatrixRow
@@ -97,6 +98,7 @@ export function InputFileMatrix({ files, convertedMap, uploadMetaMap, unconverte
             meta={meta}
             isConverting={isConverting}
             isDone={isDone}
+            isFailed={isFailed}
             mergeMode={mergeMode}
             running={running}
             sessionId={sessionId}
