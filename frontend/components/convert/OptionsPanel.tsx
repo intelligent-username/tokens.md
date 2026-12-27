@@ -11,6 +11,9 @@ export interface OptionsPanelProps {
   setExtensions: (val: string) => void;
   pages: string;
   setPages: (val: string) => void;
+  showPageSeparators: boolean;
+  pageSeparators: boolean;
+  setPageSeparators: (val: boolean) => void;
   budgetEnabled: boolean;
   setBudgetEnabled: (val: boolean) => void;
   budgetValue: number;
@@ -35,6 +38,9 @@ export function OptionsPanel({
   setExtensions,
   pages,
   setPages,
+  showPageSeparators,
+  pageSeparators,
+  setPageSeparators,
   budgetEnabled,
   setBudgetEnabled,
   budgetValue,
@@ -132,6 +138,13 @@ export function OptionsPanel({
                     onChange: setWriteImages,
                     tooltip: "Extract embedded images from PDFs/documents and save them alongside the generated Markdown file.",
                   },
+                  ...(showPageSeparators ? [{
+                    id: "pageSeparators",
+                    label: "Page separators",
+                    checked: pageSeparators,
+                    onChange: setPageSeparators,
+                    tooltip: "Mark pages or slides in supported documents. DOCX markers follow explicit page breaks, not rendered layout.",
+                  }] : []),
                   {
                     id: "merge",
                     label: "Merge all into single Markdown file",

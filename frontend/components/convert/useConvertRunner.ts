@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import copy from "@/lib/copy";
 import { convert, fetchUrl, merge } from "@/lib/api/endpoints";
 import type { ConvertResponse, FileMeta, MergeResponse, UploadResponse } from "@/lib/api/types";
@@ -36,9 +36,10 @@ export interface UseConvertRunnerOptions {
   stripHeadersFooters: boolean;
   writeImages: boolean;
   pages: string;
+  pageSeparators?: boolean;
 }
 
-export function useConvertRunner({ activeMode, inputUrl, files, setFiles, mergeEnabled, includeToc, budgetEnabled, budgetValue, budgetUnit, recursive, extensions, stripHeadersFooters, writeImages, pages }: UseConvertRunnerOptions) {
+export function useConvertRunner({ activeMode, inputUrl, files, setFiles, mergeEnabled, includeToc, budgetEnabled, budgetValue, budgetUnit, recursive, extensions, stripHeadersFooters, writeImages, pages, pageSeparators }: UseConvertRunnerOptions) {
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [convertedMap, setConvertedMap] = useState<Record<string, ConvertItemWithSession>>({});
   const [uploadMetaMap, setUploadMetaMap] = useState<Record<string, FileMeta>>({});
@@ -46,6 +47,7 @@ export function useConvertRunner({ activeMode, inputUrl, files, setFiles, mergeE
   const [inputResult, setInputResult] = useState<InputRunResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
+  const runningRef = useRef(false);
 
   const { toast } = useToast();
   const { upload } = useUpload(files);
@@ -56,6 +58,8 @@ export function useConvertRunner({ activeMode, inputUrl, files, setFiles, mergeE
 
   const { setQueue, run } = useWorkspaceState(files, {
     onRun: async () => {
+      if (runningRef.current) return;
+      runningRef.current = true;
       // Keep request inputs alongside its eventual response, even if another
       // request changes the workspace before this one finishes.
       const sourceFiles = [...files];
@@ -94,8 +98,6 @@ export function useConvertRunner({ activeMode, inputUrl, files, setFiles, mergeE
             toast("URL converted to Markdown", "success");
           } catch (err) {
             setError(err instanceof Error ? err.message : "Unable to fetch or convert URL");
-          } finally {
-            setRunning(false);
           }
           return;
         }
@@ -121,6 +123,7 @@ export function useConvertRunner({ activeMode, inputUrl, files, setFiles, mergeE
               recursive,
               no_toc: !includeToc,
               budget: calculateBudgetTokens(budgetEnabled, budgetValue, budgetUnit),
+              ...(pageSeparators ? { page_separators: true } : {}),
             },
           });
           setMergeResult({ ...mres, session_id: sid, sourceFiles });
@@ -155,6 +158,7 @@ export function useConvertRunner({ activeMode, inputUrl, files, setFiles, mergeE
               strip_headers_footers: stripHeadersFooters,
               write_images: writeImages,
               pages: pages || undefined,
+              ...(pageSeparators ? { page_separators: true } : {}),
               extensions: extensions
                 ? extensions
                     .split(",")
@@ -186,6 +190,7 @@ export function useConvertRunner({ activeMode, inputUrl, files, setFiles, mergeE
       } catch (e) {
         setError(e instanceof Error ? e.message : copy.conversionFailed(""));
       } finally {
+        runningRef.current = false;
         setRunning(false);
       }
     },

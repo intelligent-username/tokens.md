@@ -14,6 +14,7 @@ afterEach(() => {
 function SettingsHarness() {
   const [extensions, setExtensions] = useState("");
   const [pages, setPages] = useState("");
+  const [pageSeparators, setPageSeparators] = useState(false);
   const [budgetEnabled, setBudgetEnabled] = useState(false);
   const [budgetValue, setBudgetValue] = useState(100);
   const [budgetUnit, setBudgetUnit] = useState<BudgetUnit>("KB");
@@ -25,6 +26,7 @@ function SettingsHarness() {
 
   return React.createElement(OptionsPanel, {
     extensions, setExtensions, pages, setPages, budgetEnabled, setBudgetEnabled,
+    showPageSeparators: true, pageSeparators, setPageSeparators,
     budgetValue, setBudgetValue, budgetUnit, setBudgetUnit, recursive, setRecursive,
     stripHeadersFooters, setStripHeadersFooters, writeImages, setWriteImages,
     mergeEnabled, setMergeEnabled, includeToc, setIncludeToc,
