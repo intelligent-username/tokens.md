@@ -72,8 +72,12 @@ describe("page separator upload workflow", () => {
     expect(options?.page_separators).toBe(enabled ? true : undefined);
     if (!enabled) expect(options).not.toHaveProperty("page_separators");
     await user.click(await screen.findByRole("button", { name: "Content" }));
-    expect(await screen.findByText("Page text.")).toBeTruthy();
-    expect(screen.queryByText(marker)).toBe(enabled ? expect.anything() : null);
+    expect(await screen.findAllByText("Page text.")).toHaveLength(3);
+    if (enabled) {
+      expect(screen.queryAllByText(marker)).toHaveLength(3);
+    } else {
+      expect(screen.queryByText(marker)).toBeNull();
+    }
   });
 
   it("hides and resets the option when switching to URL mode", async () => {
