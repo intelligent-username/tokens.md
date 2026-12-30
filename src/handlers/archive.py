@@ -22,6 +22,8 @@ IGNORE_NAMES = {".DS_Store", "desktop.ini", "thumbs.db"}
 MAX_ARCHIVE_MEMBERS = 1000
 MAX_ARCHIVE_BYTES = 100 * 1024 * 1024
 MAX_ARCHIVE_DEPTH = 4
+MAX_ARCHIVE_MEMBER_PATH_LENGTH = 4096
+MAX_ARCHIVE_MEMBER_PATH_DEPTH = 64
 ARCHIVE_CHUNK_SIZE = 64 * 1024
 
 _WINDOWS_RESERVED_NAMES = frozenset({"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))})
@@ -88,6 +90,10 @@ def _validate_member_name(name: str, archive_name: str) -> tuple[tuple[str, ...]
     """Validate a relative member path and return its normalized parts and directory hint."""
     if not isinstance(name, str) or not name:
         _reject_member(archive_name, name, "empty member name")
+    if len(name) > MAX_ARCHIVE_MEMBER_PATH_LENGTH:
+        raise ArchiveSafetyError(f"Archive '{archive_name}' rejected member: path length limit exceeded.")
+    if name.count("/") > MAX_ARCHIVE_MEMBER_PATH_DEPTH:
+        _reject_member(archive_name, name, "path depth limit exceeded")
     if any(ord(ch) < 32 or ord(ch) == 127 for ch in name):
         _reject_member(archive_name, name, "control characters are not allowed")
     if "\\" in name:
@@ -111,6 +117,8 @@ def _validate_member_name(name: str, archive_name: str) -> tuple[tuple[str, ...]
         _reject_member(archive_name, name, "absolute path is not allowed")
 
     raw_parts = normalized[:-1].split("/") if normalized.endswith("/") else normalized.split("/")
+    if len(raw_parts) > MAX_ARCHIVE_MEMBER_PATH_DEPTH:
+        _reject_member(archive_name, name, "path depth limit exceeded")
     parts: list[str] = []
     for part in raw_parts:
         if part in {"", ".", ".."}:

@@ -192,6 +192,25 @@ def test_rejects_traversal_and_ambiguous_paths_without_writes(tmp_path: Path, ki
     assert _snapshot(tmp_path) == before
 
 
+@pytest.mark.parametrize("kind", ["zip", "tar", "tgz"])
+@pytest.mark.parametrize(("name", "reason"), [
+    ("a/" * 4000 + "file.txt", "path length limit"),
+    ("a/" * 65 + "file.txt", "path depth limit"),
+])
+def test_rejects_oversized_member_paths_before_tracking(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str, name: str, reason: str
+) -> None:
+    path = _make_archive(tmp_path, kind, [(name, b"blocked")])
+
+    def unexpected_reserve(*args: object, **kwargs: object) -> None:
+        pytest.fail("oversized path reached member tracker")
+
+    monkeypatch.setattr(archive_module._MemberTracker, "reserve", unexpected_reserve)
+    with pytest.raises(ArchiveSafetyError, match=reason):
+        ArchiveConverter().convert(path, tmp_path / "output")
+    assert not (tmp_path / "output").exists()
+
+
 def test_rejects_tar_links_devices_and_special_members(tmp_path: Path) -> None:
     special_types = [tarfile.SYMTYPE, tarfile.LNKTYPE, tarfile.CHRTYPE, tarfile.BLKTYPE, tarfile.FIFOTYPE]
     for member_type in special_types:
