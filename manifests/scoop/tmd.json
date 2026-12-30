@@ -1,11 +1,11 @@
 {
-  "version": "0.0.18",
+  "version": "0.1.0",
   "description": "Convert files to token-efficient Markdown for LLM prompts",
   "homepage": "https://github.com/intelligent-username/tokens.md",
   "license": "AGPL-3.0-only",
   "architecture": {
     "64bit": {
-      "url": "https://github.com/intelligent-username/tokens.md/releases/download/v0.0.18/tmd-windows-x64.exe",
+      "url": "https://github.com/intelligent-username/tokens.md/releases/download/v0.1.0/tmd-windows-x64.exe",
       "hash": "e611517b030eb0e2a3d03e802d818f53643e4569683f0a39900e2c8efbdbea36",
       "bin": [
         [
@@ -15,7 +15,7 @@
       ]
     },
     "arm64": {
-      "url": "https://github.com/intelligent-username/tokens.md/releases/download/v0.0.18/tmd-windows-arm64.exe",
+      "url": "https://github.com/intelligent-username/tokens.md/releases/download/v0.1.0/tmd-windows-arm64.exe",
       "hash": "2ab0b3fe449378943cff9562a1df3ee559a998da61b662597582d4f033dce9a4",
       "bin": [
         [
