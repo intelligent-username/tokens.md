@@ -206,7 +206,35 @@ export function scopeExplorerFootnotes(prefix: string) {
   };
 }
 
-export const explorerRemarkPlugins: PluginList = [remarkGfm, remarkMath];
+type PreviewNode = {
+  type: string;
+  children?: PreviewNode[];
+  position?: { start: { offset?: number }; end: { offset?: number } };
+  value?: string;
+};
+
+function preservePricePairs() {
+  return (tree: PreviewNode, file: { toString(): string }): void => {
+    const source = file.toString();
+    function visit(parent: PreviewNode): void {
+      parent.children?.forEach((node, index, siblings) => {
+        if (node.children) visit(node);
+        if (node.type !== "inlineMath") return;
+        const start = node.position?.start.offset;
+        const end = node.position?.end.offset;
+        if (start === undefined || end === undefined) return;
+        // In "$5 and $10", remark treats the second currency sign as a closing delimiter.
+        const raw = source.slice(start, end);
+        if (/^\$\d[\d,.]*\s[^$\n]*\$$/.test(raw) && /\d/.test(source.charAt(end))) {
+          siblings[index] = { type: "text", value: raw, position: node.position };
+        }
+      });
+    }
+    visit(tree);
+  };
+}
+
+export const explorerRemarkPlugins: PluginList = [remarkGfm, remarkMath, preservePricePairs];
 
 export function explorerRehypePlugins(prefix: string): PluginList {
   return [

@@ -22,6 +22,12 @@ afterEach(() => {
 });
 
 describe("Markdown explorer Content rendering", () => {
+  it("keeps paired prices literal alongside inline equations", async () => {
+    const { container } = await openContent("Pay $5 and $10 then solve $a$ and $5$.");
+    expect(container.textContent).toContain("Pay $5 and $10 then solve");
+    expect(container.querySelectorAll(".katex")).toHaveLength(2);
+  });
+
   it("typesets inline math, display equations, escaped dollars and literal code", async () => {
     const source = [
       String.raw`Inline $a$ and $a^2 + b^2 = c^2$.`,
