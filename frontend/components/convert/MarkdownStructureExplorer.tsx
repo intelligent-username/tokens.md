@@ -78,9 +78,7 @@ export function createPassageComponents(prefix: string): Components {
   return {
     ...markdownComponents,
     a: ({ node, children, ...props }) => {
-      const footnote = node?.properties.dataFootnoteRef !== undefined ||
-        node?.properties.dataFootnoteBackref !== undefined;
-      if (footnote && typeof props.href === "string" && props.href.startsWith("#")) {
+      if (typeof props.href === "string" && props.href.startsWith("#")) {
         return <a {...props} style={linkStyle}>{children}</a>;
       }
       const SharedLink = markdownComponents.a;

@@ -158,6 +158,28 @@ describe("Markdown explorer Content rendering", () => {
     }
   });
 
+  it("resolves ordinary fragments within the current document", async () => {
+    const source = [
+      '<a id="note">Target</a> <a id="café">Unicode target</a>',
+      "",
+      "[jump](#note) [encoded](#caf%C3%A9) [missing](#missing)",
+      "",
+      "[external](https://example.com/#note)",
+    ].join("\n");
+    await openContent(source);
+
+    for (const [name, target] of [["jump", "Target"], ["encoded", "Unicode target"]]) {
+      const link = screen.getByRole("link", { name });
+      const href = link.getAttribute("href") ?? "";
+      expect(href.startsWith("#")).toBe(true);
+      expect(link.hasAttribute("target")).toBe(false);
+      expect(document.getElementById(decodeURIComponent(href.slice(1)))?.textContent).toBe(target);
+    }
+    expect(screen.getByRole("link", { name: "missing" }).getAttribute("href")).toBe("#missing");
+    expect(screen.getByRole("link", { name: "missing" }).hasAttribute("target")).toBe(false);
+    expect(screen.getByRole("link", { name: "external" }).getAttribute("target")).toBe("_blank");
+  });
+
   it("keeps unsupported HTML inert, preserves alt text and makes no external requests", async () => {
     const network = vi.fn().mockRejectedValue(new Error("Unexpected external request"));
     vi.stubGlobal("fetch", network);

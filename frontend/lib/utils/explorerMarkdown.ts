@@ -160,7 +160,7 @@ export function preserveExplorerCode() {
   };
 }
 
-/** Scope sanitized IDs and reconcile footnote fragments with the clobber prefix. */
+/** Scope sanitized IDs and reconcile local fragments with the clobber prefix. */
 export function scopeExplorerFootnotes(prefix: string) {
   const scope = Array.from(prefix, (character) => character.codePointAt(0)!.toString(16)).join("-");
   return (tree: Nodes): void => {
@@ -184,11 +184,16 @@ export function scopeExplorerFootnotes(prefix: string) {
     }
     for (const element of elements) {
       const properties = element.properties;
-      if (element.tagName !== "a" ||
-          (properties.dataFootnoteRef === undefined && properties.dataFootnoteBackref === undefined)) continue;
+      if (element.tagName !== "a") continue;
       const href = properties.href;
       if (typeof href === "string" && href.startsWith("#")) {
-        const destination = ids.get(`user-content-${href.slice(1)}`);
+        let fragment = href.slice(1);
+        try {
+          fragment = decodeURIComponent(fragment);
+        } catch {
+          // Keep malformed fragments unchanged.
+        }
+        const destination = ids.get(`user-content-${fragment}`);
         if (destination) properties.href = `#${encodeURIComponent(destination)}`;
       }
       const describedBy = properties.ariaDescribedBy;
