@@ -69,12 +69,14 @@ def build_toc(entries: Sequence[tuple[str, str]], doc_title: str = "", toc_title
     return "\n".join(lines)
 
 
-def dedup_lines(text: str) -> str:
+def dedup_lines(text: str, *, preserve_page_markers: bool = False) -> str:
     """Remove exact duplicate lines, preserving first-occurrence order."""
     seen: set[str] = set()
     kept: list[str] = []
     for line in text.splitlines():
-        if line not in seen:
+        if preserve_page_markers and re.fullmatch(r"=========== Page [1-9][0-9]* ================", line):
+            kept.append(line)
+        elif line not in seen:
             seen.add(line)
             kept.append(line)
     return "\n".join(kept)
@@ -112,7 +114,7 @@ def merge_files(paths: Sequence[Path], output_path: Path, *, no_convert: bool = 
 
         merged = "\n".join(sections)
         if dedup:
-            merged = dedup_lines(merged)
+            merged = dedup_lines(merged, preserve_page_markers=bool(convert_kwargs.get("page_separators")))
 
         output_path.parent.mkdir(parents=True, exist_ok=True)
         output_path.write_text(merged, encoding="utf-8")

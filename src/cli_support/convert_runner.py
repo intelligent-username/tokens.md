@@ -33,15 +33,21 @@ def convert_impl(
     clip: bool = False,
     merge: bool = False,
     budget: int | None = None,
+    page_separators: bool = False,
 ) -> None:
     """Convert files to Markdown, with optional merging and token budgeting."""
-    output_dir = Path(output) if clip else _resolve_output_dir(output, loc)
     files = select_files(source, extensions=_parse_extensions(extensions if extensions is not None else _default_extensions()), recursive=recursive)
     if not files:
         typer.echo(f"No matching files found in {source!r}.")
         raise typer.Exit(code=EXIT_CODE_ERROR)
 
-    kwargs = _convert_kwargs(strip_headers_footers, write_images, image_path, pages, keep_boilerplate=keep_boilerplate, full_boilerplate_strip=budget is not None)
+    stems = [path.stem.casefold() for path in files]
+    if len(stems) != len(set(stems)):
+        typer.echo("Cannot convert inputs with duplicate output names; rename the files or convert them separately.")
+        raise typer.Exit(code=EXIT_CODE_ERROR)
+
+    output_dir = Path(output) if clip else _resolve_output_dir(output, loc)
+    kwargs = _convert_kwargs(strip_headers_footers, write_images, image_path, pages, keep_boilerplate=keep_boilerplate, full_boilerplate_strip=budget is not None, page_separators=page_separators)
 
     # When merging or copying directly to clipboard, convert into a temporary
     # directory so no files are left behind on disk.

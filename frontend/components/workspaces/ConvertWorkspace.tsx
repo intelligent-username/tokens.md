@@ -94,6 +94,7 @@ export function ConvertWorkspace() {
   const [stripHeadersFooters, setStripHeadersFooters] = useState(false);
   const [writeImages, setWriteImages] = useState(false);
   const [pages, setPages] = useState("");
+  const [pageSeparators, setPageSeparators] = useState(false);
 
   const { sessionId, convertedMap, uploadMetaMap, mergeResult, inputResult, error, setError, running, getFileKey, unconvertedFiles, run, onFiles, onRemoveFile, onClearAll, handleCopyAll, setInputResult } = useConvertRunner({
     activeMode,
@@ -110,6 +111,7 @@ export function ConvertWorkspace() {
     stripHeadersFooters,
     writeImages,
     pages,
+    pageSeparators,
   });
 
   const outputs = useMemo(() => getManuscriptOutputs({
@@ -125,6 +127,7 @@ export function ConvertWorkspace() {
     [mergeResult, getFileKey],
   );
   const convertedItems = files.map((f) => convertedMap[getFileKey(f)]).filter(Boolean);
+  const successfulItems = convertedItems.filter(hasSuccessfulOutput);
   const resultItems = activeMode === "input" ? inputResult?.results ?? [] : convertedItems;
   const itemFailures = resultItems.filter((item) => item.status === "error" || Boolean(item.error)).length;
   const mergeFailures = mergeResult?.delta_entries?.filter((item) => Boolean(item.error)).length ?? 0;
@@ -149,14 +152,15 @@ export function ConvertWorkspace() {
     : "idle";
   const sourceCount = activeMode === "upload" ? files.length : Number(hasInputs);
 
-  const sourceTokensTotal = mergeResult ? mergeResult.source_tokens : convertedItems.reduce((sum, item) => sum + (item.source_tokens ?? 0), 0);
-  const targetTokensTotal = mergeResult ? mergeResult.target_tokens : convertedItems.reduce((sum, item) => sum + (item.target_tokens ?? 0), 0);
+  const sourceTokensTotal = mergeResult ? mergeResult.source_tokens : successfulItems.reduce((sum, item) => sum + (item.source_tokens ?? 0), 0);
+  const targetTokensTotal = mergeResult ? mergeResult.target_tokens : successfulItems.reduce((sum, item) => sum + (item.target_tokens ?? 0), 0);
   const totalPercent = mergeResult ? mergeResult.percent : sourceTokensTotal > 0 ? ((sourceTokensTotal - targetTokensTotal) / sourceTokensTotal) * 100 : 0;
 
   const mergeMode = mergeEnabled || Boolean(mergeResult);
 
   const handleModeChange = (mode: "upload" | "input") => {
     setActiveMode(mode);
+    if (mode !== "upload") setPageSeparators(false);
     setInputResult(null);
     setError(null);
   };
@@ -196,7 +200,7 @@ export function ConvertWorkspace() {
             )}
           />
         ) : (
-          <UrlInputCard value={inputUrl} onChange={setInputUrl} onSubmit={run} />
+          <UrlInputCard value={inputUrl} onChange={setInputUrl} onSubmit={run} running={running} />
         )}
 
         <MergeButton onClick={run} disabled={(activeMode === "upload" && files.length === 0) || (activeMode === "input" && !inputUrl.trim()) || running} label={getButtonLabel()} />
@@ -220,13 +224,11 @@ export function ConvertWorkspace() {
 
       {/* Bottom Compression Summary Pill */}
       {running ? (
-        activeMode === "upload" ? (
-          <LoadingState label={copy.convertingBusy} spinner={false} />
-        ) : null
+        <LoadingState label={copy.convertingBusy} spinner={false} />
       ) : activeMode === "upload" && mergeResult?.session_id?.trim() && mergeResult.sourceFiles ? (
         <MergeResultPill files={mergeResult.sourceFiles} mergeResult={mergeResult} sessionId={mergeResult.session_id} />
-      ) : activeMode === "upload" && convertedItems.length > 0 && !mergeResult ? (
-        <TotalCompressionPill sourceTokens={sourceTokensTotal} targetTokens={targetTokensTotal} percent={totalPercent} sessionId={sessionId || convertedItems[0]?.session_id || ""} isMerge={false} onCopyAll={() => handleCopyAll(convertedItems)} />
+      ) : activeMode === "upload" && successfulItems.length > 0 && !mergeResult ? (
+        <TotalCompressionPill sourceTokens={sourceTokensTotal} targetTokens={targetTokensTotal} percent={totalPercent} sessionId={sessionId || successfulItems[0]?.session_id || ""} isMerge={false} onCopyAll={() => handleCopyAll(successfulItems)} />
       ) : null}
 
       {outputs.length > 0 ? (
@@ -243,6 +245,9 @@ export function ConvertWorkspace() {
         setExtensions={setExtensions}
         pages={pages}
         setPages={setPages}
+        showPageSeparators={activeMode === "upload"}
+        pageSeparators={pageSeparators}
+        setPageSeparators={setPageSeparators}
         budgetEnabled={budgetEnabled}
         setBudgetEnabled={setBudgetEnabled}
         budgetValue={budgetValue}

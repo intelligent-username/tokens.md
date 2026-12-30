@@ -26,7 +26,7 @@ export function FileFlowStream({ converting, done, percent, merged = false, barR
       {/* Center Flow Badge */}
       <div className="absolute inset-auto flex items-center justify-center">
         {done && percent !== undefined && !merged ? (
-          <span className="inline-flex items-center rounded-chip border border-border bg-background px-2 py-1 font-mono text-xs font-medium tabular-nums text-primary">−{Math.abs(percent).toFixed(1)}%</span>
+          <span className="inline-flex items-center rounded-chip border border-border bg-background px-2 py-1 font-mono text-xs font-medium tabular-nums text-primary">{percent < 0 ? "−" : percent > 0 ? "+" : ""}{Math.abs(percent).toFixed(1)}%</span>
         ) : done && merged ? (
           <span className="inline-flex items-center gap-1 rounded-chip border border-border bg-background px-2 py-1 font-mono text-xs font-medium text-primary">
             <Check size={12} /> merged

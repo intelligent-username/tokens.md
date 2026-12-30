@@ -8,6 +8,7 @@ export interface ConvertOptions {
   strip_headers_footers?: boolean;
   write_images?: boolean;
   pages?: string;
+  page_separators?: boolean;
 }
 
 export interface ConvertItem {

@@ -14,6 +14,9 @@ from __future__ import annotations
 
 import re
 from collections import defaultdict
+from collections.abc import Sequence
+
+from .page_separators import page_marker
 
 #: pymupdf4llm joins per-page Markdown with this delimiter.
 PAGE_DELIMITER = "\n-----\n"
@@ -51,8 +54,6 @@ def _is_page_number(normalized: str) -> bool:
     return "#" in cleaned and set(cleaned) <= {"#", "-", " ", "/", "|", "."}
 
 
-
-
 def find_boilerplate_keys(pages: list[str], *, full: bool, min_full_pages: int = 4, threshold: float = 0.6, max_len: int = 120) -> set[str]:
     """Return the set of normalized-line keys to remove across all pages.
 
@@ -78,7 +79,20 @@ def find_boilerplate_keys(pages: list[str], *, full: bool, min_full_pages: int =
 _PAGE_SPLIT_RE = re.compile(r"\n+[-*_]{3,}\n+|\x0c")
 
 
-def strip_boilerplate(text: str, *, full: bool = False) -> str:
+def join_pages(pages: Sequence[str], *, page_numbers: Sequence[int] | None = None) -> str:
+    """Join page bodies with the internal delimiter, optionally prefixed by markers."""
+    if page_numbers is None:
+        return PAGE_DELIMITER.join(pages)
+    if len(page_numbers) != len(pages):
+        raise ValueError("page_numbers must match the number of pages")
+    marked: list[str] = []
+    for number, page in zip(page_numbers, pages):
+        marker = page_marker(number)
+        marked.append(f"{marker}\n\n{page}" if page else marker)
+    return PAGE_DELIMITER.join(marked)
+
+
+def strip_boilerplate(text: str, *, full: bool = False, page_numbers: Sequence[int] | None = None) -> str:
     """Remove fingerprinted boilerplate lines from paginated Markdown.
 
     Splits ``text`` on the pymupdf4llm page delimiter, fingerprints lines
@@ -86,32 +100,52 @@ def strip_boilerplate(text: str, *, full: bool = False) -> str:
     headings), and rejoins with the same delimiter. Returns ``text``
     unchanged for single-page input or when detection is unreliable
     (>50% of the document would be removed).
+
+    When ``page_numbers`` is supplied, the page bodies keep their original
+    one-based page identities through screening and markers are added only
+    after stripping, so repeated page markers never count as boilerplate.
     """
+    if page_numbers is not None and len(page_numbers) == 0:
+        if text:
+            raise ValueError("page_numbers must match the number of pages")
+        return ""
     if PAGE_DELIMITER in text:
         pages = text.split(PAGE_DELIMITER)
     else:
         pages = _PAGE_SPLIT_RE.split(text)
-    if len(pages) < 2:
+    if page_numbers is not None and len(page_numbers) != len(pages):
+        raise ValueError("page_numbers must match the number of pages")
+    stripped = _strip_boilerplate_pages(pages, full=full, original_length=len(text))
+    if page_numbers is None and stripped == pages:
         return text
+    return join_pages(stripped, page_numbers=page_numbers)
+
+
+def strip_boilerplate_pages(pages: list[str], *, full: bool = False) -> list[str]:
+    """Remove repeated boilerplate while preserving explicit page boundaries."""
+    return _strip_boilerplate_pages(pages, full=full, original_length=len(PAGE_DELIMITER.join(pages)))
+
+
+def _strip_boilerplate_pages(pages: list[str], *, full: bool, original_length: int) -> list[str]:
+    if len(pages) < 2:
+        return pages
     banned = find_boilerplate_keys(pages, full=full)
     if not banned:
-        return text
+        return pages
+    out_pages = [_strip_page(page, banned) for page in pages]
+    if len(PAGE_DELIMITER.join(out_pages)) < original_length // 3:
+        return pages
+    return out_pages
 
-    out_pages: list[str] = []
-    for page in pages:
-        kept: list[str] = []
-        in_fence = False
-        for line in page.splitlines():
-            if line.lstrip().startswith("```"):
-                in_fence = not in_fence
-                kept.append(line)
-                continue
-            if in_fence or normalize_line(line) not in banned:
-                kept.append(line)
-        out_pages.append("\n".join(kept))
 
-    result = PAGE_DELIMITER.join(out_pages)
-    if len(result) < len(text) // 3:
-        return text
-    return result
-
+def _strip_page(page: str, banned: set[str]) -> str:
+    kept: list[str] = []
+    in_fence = False
+    for line in page.splitlines():
+        if line.lstrip().startswith("```"):
+            in_fence = not in_fence
+            kept.append(line)
+            continue
+        if in_fence or normalize_line(line) not in banned:
+            kept.append(line)
+    return "\n".join(kept)

@@ -11,12 +11,15 @@ import {
   type RefObject,
 } from "react";
 import ReactMarkdown, { type Components, type ExtraProps } from "react-markdown";
-import remarkGfm from "remark-gfm";
 import {
   fetchMarkdownText,
   type MarkdownFetcher,
   type PreviewableOutput,
 } from "@/lib/hooks/useMarkdownPreview";
+import {
+  explorerRehypePlugins,
+  explorerRemarkPlugins,
+} from "@/lib/utils/explorerMarkdown";
 import {
   collectStructurePage,
   MAX_STRUCTURE_PLANES,
@@ -28,7 +31,7 @@ import {
 } from "@/lib/utils/markdownStructure";
 import { PreBlock } from "@/components/ui/markdown/CodeBlock";
 import { markdownComponents } from "@/components/ui/markdown/MarkdownComponents";
-import { mdStyle } from "@/components/ui/markdown/styles";
+import { linkStyle, mdStyle } from "@/components/ui/markdown/styles";
 import styles from "./MarkdownStructureExplorer.module.css";
 
 export interface MarkdownStructureExplorerProps {
@@ -74,6 +77,15 @@ export function createPassageComponents(prefix: string): Components {
   const SharedTable = markdownComponents.table;
   return {
     ...markdownComponents,
+    a: ({ node, children, ...props }) => {
+      if (typeof props.href === "string" && props.href.startsWith("#")) {
+        return <a {...props} style={linkStyle}>{children}</a>;
+      }
+      const SharedLink = markdownComponents.a;
+      return typeof SharedLink === "function"
+        ? <SharedLink {...props} node={node}>{children}</SharedLink>
+        : <a {...props}>{children}</a>;
+    },
     // Reading mounts while hidden. Never forward an image URL to the DOM,
     // including same-origin/localhost URLs; descriptions remain readable.
     img: ({ alt }) => (
@@ -117,9 +129,14 @@ const ReadingDocument = memo(function ReadingDocument({
   rootRef: RefObject<HTMLDivElement | null>;
 }) {
   const components = useMemo(() => createPassageComponents(prefix), [prefix]);
+  const rehypePlugins = useMemo(() => explorerRehypePlugins(prefix), [prefix]);
   return (
     <div ref={rootRef} className={styles.readingDocument} style={mdStyle}>
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
+      <ReactMarkdown
+        remarkPlugins={explorerRemarkPlugins}
+        rehypePlugins={rehypePlugins}
+        components={components}
+      >
         {content}
       </ReactMarkdown>
     </div>
@@ -189,7 +206,9 @@ function PassageMap({
 function LoadedDocument({ content }: { content: string }) {
   const prefix = useId();
   const readingRef = useRef<HTMLDivElement>(null);
-  const structureButtonRef = useRef<HTMLButtonElement>(null);
+  const previousRef = useRef<HTMLButtonElement>(null);
+  const nextRef = useRef<HTMLButtonElement>(null);
+  const boundaryFocus = useRef<"previous" | "next" | null>(null);
   const [view, setView] = useState<"structure" | "reading">("structure");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [page, setPage] = useState(0);
@@ -201,6 +220,13 @@ function LoadedDocument({ content }: { content: string }) {
     setStructure(next);
     if (next.page !== page) setPage(next.page);
   }, [content, page]);
+
+  useEffect(() => {
+    if (!structure || structure.page !== page || !boundaryFocus.current) return;
+    const target = boundaryFocus.current === "previous" ? previousRef.current : nextRef.current;
+    boundaryFocus.current = null;
+    target?.focus({ preventScroll: true });
+  }, [page, structure]);
 
   useEffect(() => {
     const root = readingRef.current;
@@ -224,10 +250,6 @@ function LoadedDocument({ content }: { content: string }) {
     setSelectedId(id);
     setView("reading");
   };
-  const showStructure = () => {
-    setView("structure");
-    structureButtonRef.current?.focus({ preventScroll: true });
-  };
   const start = structure && structure.total > 0 ? structure.page * STRUCTURE_PAGE_SIZE + 1 : 0;
   const end = structure ? Math.min((structure.page + 1) * STRUCTURE_PAGE_SIZE, structure.total) : 0;
 
@@ -236,7 +258,6 @@ function LoadedDocument({ content }: { content: string }) {
       <div className={styles.viewBar}>
         <div className={styles.viewGroup} role="group" aria-label="Markdown view">
           <button
-            ref={structureButtonRef}
             type="button"
             aria-pressed={view === "structure"}
             onClick={() => setView("structure")}
@@ -244,17 +265,16 @@ function LoadedDocument({ content }: { content: string }) {
             Structure
           </button>
           <button type="button" aria-pressed={view === "reading"} onClick={() => setView("reading")}>
-            Reading
+            Content
           </button>
         </div>
-        <span className={styles.viewHint}>{view === "structure" ? "Explore rendered blocks" : "Complete Markdown output"}</span>
       </div>
 
       <div hidden={view !== "structure"} className={styles.structure}>
         {!structure ? (
           <p className={styles.message}>Indexing rendered passages…</p>
         ) : structure.total === 0 ? (
-          <p className={styles.message}>No heading, paragraph, table or code passages to outline. Open Reading to view the complete output.</p>
+          <p className={styles.message}>No heading, paragraph, table or code passages to outline. Open Content to view the complete output.</p>
         ) : (
           <div className={styles.structureLayout}>
             <PassageMap structure={structure} selectedId={selectedId} selectPassage={selectPassage} />
@@ -283,19 +303,28 @@ function LoadedDocument({ content }: { content: string }) {
               </ol>
               <nav className={styles.pagination} aria-label="Outline pages">
                 <button
+                  ref={previousRef}
                   type="button"
                   className={styles.control}
                   disabled={structure.page === 0}
-                  onClick={() => setPage((current) => Math.max(0, current - 1))}
+                  onClick={() => {
+                    if (structure.page === 1) boundaryFocus.current = "next";
+                    setPage((current) => Math.max(0, current - 1));
+                  }}
                 >
                   Previous
                 </button>
-                <span>Page {structure.page + 1} of {Math.ceil(structure.total / STRUCTURE_PAGE_SIZE)}</span>
+                <span aria-live="polite" aria-atomic="true">Page {structure.page + 1} of {Math.ceil(structure.total / STRUCTURE_PAGE_SIZE)}</span>
                 <button
+                  ref={nextRef}
                   type="button"
                   className={styles.control}
                   disabled={end === structure.total}
-                  onClick={() => setPage((current) => Math.min(Math.ceil(structure.total / STRUCTURE_PAGE_SIZE) - 1, current + 1))}
+                  onClick={() => {
+                    const lastPage = Math.ceil(structure.total / STRUCTURE_PAGE_SIZE) - 1;
+                    if (structure.page + 1 === lastPage) boundaryFocus.current = "previous";
+                    setPage((current) => Math.min(lastPage, current + 1));
+                  }}
                 >
                   Next
                 </button>
@@ -307,10 +336,6 @@ function LoadedDocument({ content }: { content: string }) {
 
       {/* Visibility belongs outside the memoized render, preserving its DOM and copy state. */}
       <div hidden={view !== "reading"} className={styles.reading}>
-        <div className={styles.readingToolbar}>
-          <button type="button" className={styles.control} onClick={showStructure}>Outline</button>
-          <span>Full document</span>
-        </div>
         <p className={styles.imagePolicy}>Images are not loaded automatically. Their alternative text is preserved.</p>
         <ReadingDocument content={content} prefix={prefix} rootRef={readingRef} />
       </div>
@@ -389,7 +414,7 @@ export function MarkdownStructureExplorer({
   return (
     <section className={styles.explorer} aria-labelledby={`${id}-title`}>
       <header className={styles.header}>
-        <h2 id={`${id}-title`}>Explore Markdown</h2>
+        <h2 id={`${id}-title`}>Content</h2>
         {selectedOutput ? (
           <div className={styles.outputField}>
             <label htmlFor={`${id}-output`}>Output</label>
@@ -404,7 +429,6 @@ export function MarkdownStructureExplorer({
                 </option>
               ))}
             </select>
-            <p className={styles.outputName}>{selectedOutput.name || "Markdown output"}</p>
           </div>
         ) : null}
       </header>

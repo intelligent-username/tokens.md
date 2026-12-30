@@ -25,8 +25,13 @@ class ReaderConverter(Converter):
 
     def convert(self, input_path: Path, output_dir: Path, **kwargs: object) -> Path:
         output_dir.mkdir(parents=True, exist_ok=True)
+        page_separators = bool(kwargs.pop("page_separators", False))
         try:
-            document: Document = self._reader.read(input_path)
+            read_paginated = getattr(self._reader, "read_paginated", None) if page_separators else None
+            if callable(read_paginated):
+                document: Document = read_paginated(input_path)
+            else:
+                document = self._reader.read(input_path)
         except UnsupportedFormatError:
             raise
         except Exception as exc:  # any parser/library error -> friendly failure

@@ -11,6 +11,7 @@ from typing import Any
 
 from ..deps import require
 from ..engine.model import Document
+from ..engine.page_separators import page_marker
 from ..math_converters.omml import omath_element_to_latex
 from .base import Reader
 
@@ -30,6 +31,12 @@ class PptxReader(Reader):
     name = "pptx"
 
     def read(self, path: Path, **kwargs: Any) -> Document:
+        return self._read(path, page_separators=False)
+
+    def read_paginated(self, path: Path) -> Document:
+        return self._read(path, page_separators=True)
+
+    def _read(self, path: Path, *, page_separators: bool) -> Document:
         require("pptx", "reading PPTX files")
         import pptx
 
@@ -37,6 +44,8 @@ class PptxReader(Reader):
         doc = Document()
 
         for index, slide in enumerate(prs.slides, start=1):
+            if page_separators:
+                doc.add_raw_markdown(page_marker(index))
             doc.add_heading(f"Slide {index}", level=2)
 
             for shape in slide.shapes:

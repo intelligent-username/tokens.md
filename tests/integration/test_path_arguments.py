@@ -8,8 +8,8 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from src.support.cli import app
 from src.file_selector import DiscreteFileSelector, GlobPatternFileSelector, select_files
+from src.support.cli import app
 
 runner = CliRunner()
 

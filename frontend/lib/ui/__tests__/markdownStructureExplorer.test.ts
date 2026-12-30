@@ -51,6 +51,7 @@ describe("Markdown structure explorer", () => {
     ].join("\r\n");
     const fetcher = vi.fn(async () => source);
     const { container } = render(React.createElement(MarkdownStructureExplorer, { outputs: [a], fetcher }));
+    expect(screen.getByRole("heading", { name: "Content", level: 2 })).toBeTruthy();
     const outline = await screen.findByRole("region", { name: "Passage outline" });
     const targets = Array.from(container.querySelectorAll<HTMLElement>("[data-passage-kind]"));
     const expected = [
@@ -104,7 +105,8 @@ describe("Markdown structure explorer", () => {
     expect(within(targets[0].parentElement!).getByText("Final readable paragraph Ω.")).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "code, not a heading" })).toBeNull();
 
-    await user.click(screen.getByRole("button", { name: "Outline" }));
+    screen.getByRole("button", { name: "Structure" }).focus();
+    await user.keyboard("{Enter}");
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Structure" }));
     expect(targets[3].hasAttribute("data-selected")).toBe(false);
     await user.click(within(screen.getByRole("group", { name: "Passage map" })).getByRole("button", { name: /Read table,/ }));
@@ -127,20 +129,36 @@ describe("Markdown structure explorer", () => {
     expect(screen.getByText("Showing passages 1–48 of 101")).toBeTruthy();
     expect((screen.getByRole("button", { name: "Previous" }) as HTMLButtonElement).disabled).toBe(true);
     const next = screen.getByRole("button", { name: "Next" });
+    const previous = screen.getByRole("button", { name: "Previous" });
+    const indicator = screen.getByText("Page 1 of 3");
+    expect(indicator.getAttribute("aria-live")).toBe("polite");
+    expect(indicator.getAttribute("aria-atomic")).toBe("true");
     next.focus();
     await user.keyboard("{Enter}");
     expect(document.activeElement).toBe(next);
     expect(screen.getByText("Showing passages 49–96 of 101")).toBeTruthy();
-    await user.click(next);
+    expect(indicator.textContent).toBe("Page 2 of 3");
+    await user.keyboard("{Enter}");
     expect(screen.getByText("Showing passages 97–101 of 101")).toBeTruthy();
     expect(within(outline).getAllByRole("listitem")).toHaveLength(5);
     expect((next as HTMLButtonElement).disabled).toBe(true);
+    expect(document.activeElement).toBe(previous);
+    expect(indicator.textContent).toBe("Page 3 of 3");
+    await user.keyboard("{Enter}");
+    expect(document.activeElement).toBe(previous);
+    expect(indicator.textContent).toBe("Page 2 of 3");
+    await user.keyboard("{Enter}");
+    expect((previous as HTMLButtonElement).disabled).toBe(true);
+    expect(document.activeElement).toBe(next);
+    expect(indicator.textContent).toBe("Page 1 of 3");
+    await user.keyboard("{Enter}");
+    await user.keyboard("{Enter}");
     await user.click(within(outline).getByRole("button", { name: /Paragraph 101\.$/ }));
     expect(document.activeElement).toBe(readingNodes[100]);
     const reading = within(readingNodes[0].parentElement!);
     expect(reading.getByText("Paragraph 1.")).toBeTruthy();
     expect(reading.getByText("Paragraph 101.")).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Outline" }));
+    await user.click(screen.getByRole("button", { name: "Structure" }));
     expect(screen.getByText("Showing passages 97–101 of 101")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Previous" }));
     expect(screen.getByText("Showing passages 49–96 of 101")).toBeTruthy();
@@ -158,7 +176,7 @@ describe("Markdown structure explorer", () => {
       "[safe](https://example.com/safe)",
     ].join("\n"));
     const { container } = render(React.createElement(MarkdownStructureExplorer, { outputs: [a], fetcher }));
-    await user.click(await screen.findByRole("button", { name: "Reading" }));
+    await user.click(await screen.findByRole("button", { name: "Content" }));
     expect(container.querySelector("script, img, [onerror], [onclick]")).toBeNull();
     expect(container.querySelector('a[href^="javascript:"]')).toBeNull();
     const reading = within(screen.getByRole("heading", { name: "Safe reading" }).parentElement!);
@@ -181,7 +199,7 @@ describe("Markdown structure explorer", () => {
       "![Relative preview](../private/image.png)",
     ].join("\n"));
     const { container } = render(React.createElement(MarkdownStructureExplorer, { outputs: [a], fetcher }));
-    await user.click(await screen.findByRole("button", { name: "Reading" }));
+    await user.click(await screen.findByRole("button", { name: "Content" }));
     const reading = within(screen.getByRole("heading", { name: "Image references" }).parentElement!);
     for (const alt of ["Remote preview", "Local preview", "Relative preview"]) {
       expect(reading.getByText(alt, { exact: false })).toBeTruthy();
@@ -192,11 +210,11 @@ describe("Markdown structure explorer", () => {
     expect(fetcher).toHaveBeenCalledWith(a);
   });
 
-  it("offers full Reading when a document has no positioned outline blocks", async () => {
+  it("offers full Content when a document has no positioned outline blocks", async () => {
     const user = userEvent.setup();
     render(React.createElement(MarkdownStructureExplorer, { outputs: [a], fetcher: async () => "- Just a tight list\n- Still readable" }));
-    expect(await screen.findByText(/No heading, paragraph, table or code passages to outline/)).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Reading" }));
+    expect(await screen.findByText(/No heading, paragraph, table or code passages to outline\. Open Content to view the complete output\./)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Content" }));
     expect(screen.getByRole("list").textContent).toContain("Still readable");
   });
 
@@ -229,7 +247,7 @@ describe("Markdown structure explorer", () => {
     const { container } = render(React.createElement(MarkdownStructureExplorer, { outputs: [a, b], fetcher }));
     await user.selectOptions(screen.getByRole("combobox", { name: "Output" }), outputKey(b));
     await act(async () => { pendingB.resolve("# Current B"); });
-    await user.click(screen.getByRole("button", { name: "Reading" }));
+    await user.click(screen.getByRole("button", { name: "Content" }));
     await act(async () => {
       if (outcome === "success") pendingA.resolve("# Stale A");
       else pendingA.reject(new Error("Stale A error"));
@@ -261,7 +279,7 @@ describe("Markdown structure explorer", () => {
     expect(screen.getByRole("region", { name: "Loading Markdown output" })).toBeTruthy();
     expect(container.textContent).not.toContain("Obsolete");
     await act(async () => { secondA.resolve("# Fresh second A"); });
-    await user.click(screen.getByRole("button", { name: "Reading" }));
+    await user.click(screen.getByRole("button", { name: "Content" }));
     expect(screen.getByRole("heading", { name: "Fresh second A" })).toBeTruthy();
     expect(container.textContent).not.toContain("Obsolete");
     expect(fetcher.mock.calls).toEqual([[a], [b], [a]]);
@@ -277,7 +295,7 @@ describe("Markdown structure explorer", () => {
     const { rerender, container } = render(React.createElement(MarkdownStructureExplorer, { outputs: [a, b], fetcher }));
     await screen.findByRole("region", { name: "Passage outline" });
     await user.selectOptions(screen.getByRole("combobox", { name: "Output" }), outputKey(b));
-    await user.click(await screen.findByRole("button", { name: "Reading" }));
+    await user.click(await screen.findByRole("button", { name: "Content" }));
     const renamedB = { ...b, name: "renamed.md" };
     rerender(React.createElement(MarkdownStructureExplorer, { outputs: [renamedB, a], fetcher }));
     expect(screen.getByRole("heading", { name: "Selected B" })).toBeTruthy();

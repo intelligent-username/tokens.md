@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from src.support.budget import prune_to_budget
 from src.budget_support.fuzzy import hamming, is_immutable_block, simhash
 from src.budget_support.passes import _pass1_collapse_duplicates
+from src.support.budget import prune_to_budget
 
 PARAGRAPH_A = "The quick brown fox jumps over the lazy dog near the river bank every morning."
 PARAGRAPH_A_VARIANT = "The quick brown fox leaps over the lazy dog near the river bank every morning."

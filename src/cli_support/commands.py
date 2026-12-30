@@ -10,8 +10,10 @@ import typer
 
 from .. import __version__
 from ..budget import format_prune_report, prune_to_budget
+from ..combine import CombineError, plan_combine
+from ..combine import combine as combine_binary
 from ..delta import print_delta_summary
-from ..deps import require
+from ..deps import MissingDependencyError, require
 from ..file_selector import select_files
 from ..handlers.repo import RepoConverter
 from ..merger import merge_files
@@ -68,13 +70,14 @@ def convert(
     write_images: bool = typer.Option(False, "--write-images", help="Extract embedded images to disk."),
     image_path: str | None = typer.Option(None, "--image-path", help="Custom directory for extracted images."),
     pages: str | None = typer.Option(None, "--pages", help="Comma-separated zero-based page indices (e.g. '0,1,4')."),
+    page_separators: bool = typer.Option(False, "--page-separators", help="Mark page boundaries in supported documents."),
     clip: bool = typer.Option(False, "--clip", help="Copy combined Markdown output straight to clipboard without writing to disk."),
     merge: bool = typer.Option(False, "-m", "--merge", help="Merge all converted files into a single unified Markdown document."),
     budget: int | None = typer.Option(None, "-b", "--budget", help="Prune output to fit a hard token budget limit."),
 ) -> None:
     """Convert files to Markdown."""
     target_source = source if (source is not None and len(source) > 0) else [DEFAULT_SOURCE_DIR]
-    convert_impl(source=target_source, output=output, loc=loc, recursive=recursive, extensions=extensions, strip_headers_footers=strip_headers_footers, keep_boilerplate=keep_boilerplate, write_images=write_images, image_path=image_path, pages=pages, clip=clip, merge=merge, budget=budget)
+    convert_impl(source=target_source, output=output, loc=loc, recursive=recursive, extensions=extensions, strip_headers_footers=strip_headers_footers, keep_boilerplate=keep_boilerplate, write_images=write_images, image_path=image_path, pages=pages, clip=clip, merge=merge, budget=budget, **({"page_separators": True} if page_separators else {}))
 
 
 @app.command()
@@ -137,6 +140,23 @@ def repo(
 
 
 @app.command()
+def combine(
+    inputs: list[str] = typer.Argument(..., help="Two or more explicit PDF or image files, in output order."),
+    output: str = typer.Option(..., "-o", "--output", help="New output file; existing paths are never overwritten."),
+    format: str | None = typer.Option(None, "--format", help="Output format: pdf, png, or webp; must match the output suffix."),
+    border: int = typer.Option(0, "--border", help="Black separator width in pixels between images (default: 0)."),
+) -> None:
+    """Combine PDFs or images without converting them to Markdown."""
+    try:
+        plan = plan_combine(inputs, output, format=format, border=border)
+        result = combine_binary(plan)
+    except (CombineError, MissingDependencyError, OSError) as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=EXIT_CODE_ERROR)
+    typer.echo(f"Combined {len(plan.inputs)} file(s) -> {result}")
+
+
+@app.command()
 def merge(
     source: list[str] = typer.Argument(..., help="Directory, file, or glob pattern(s)."),
     output: str = typer.Option(DEFAULT_MERGED_FILENAME, "-o", "--output", help="Output Markdown filename (default: 'merged.md')."),
@@ -147,6 +167,7 @@ def merge(
     no_convert: bool = typer.Option(False, "--no-convert", help="Use raw file contents without converting first."),
     dedup: bool = typer.Option(False, "--dedup", help="Remove exact duplicate lines while preserving order."),
     keep_boilerplate: bool = typer.Option(False, "--keep-boilerplate", help="Keep repeating headers, footers, and page numbers in converted sources."),
+    page_separators: bool = typer.Option(False, "--page-separators", help="Mark page boundaries in supported documents."),
     no_toc: bool = typer.Option(False, "--no-toc", help="Skip generating Table of Contents header."),
     delta: bool = typer.Option(False, "--delta", help="Print token savings delta summary after merging."),
 ) -> None:
@@ -173,7 +194,7 @@ def merge(
         output_path.parent.mkdir(parents=True, exist_ok=True)
 
     include_tokens = budget is not None or delta
-    merge_files(files, output_path, no_convert=no_convert, dedup=dedup, toc=not no_toc, encoding=encoding, include_tokens=include_tokens, keep_boilerplate=keep_boilerplate, full_boilerplate_strip=budget is not None)
+    merge_files(files, output_path, no_convert=no_convert, dedup=dedup, toc=not no_toc, encoding=encoding, include_tokens=include_tokens, keep_boilerplate=keep_boilerplate, full_boilerplate_strip=budget is not None, **({"page_separators": True} if page_separators else {}))
 
     if budget is not None:
         result = prune_to_budget(output_path.read_text(encoding="utf-8"), budget, encoding)
@@ -255,10 +276,7 @@ def lint(fix: bool = typer.Option(False, "--fix", help="Automatically fix linter
 
 
 @app.command(hidden=True)
-def test(
-    verbose: bool = typer.Option(False, "-v", "--v", "--verbose", help="Show detailed test outputs."),
-    cov: bool = typer.Option(False, "--cov", "--coverage", help="Run with test coverage."),
-) -> None:
+def test(verbose: bool = typer.Option(False, "-v", "--v", "--verbose", help="Show detailed test outputs."), cov: bool = typer.Option(False, "--cov", "--coverage", help="Run with test coverage.")) -> None:
     """Hidden developer command: run test runner script."""
     import subprocess
     import sys

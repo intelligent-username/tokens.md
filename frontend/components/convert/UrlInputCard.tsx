@@ -6,15 +6,16 @@ export interface UrlInputCardProps {
   value: string;
   onChange: (val: string) => void;
   onSubmit?: () => void;
+  running?: boolean;
 }
 
 /** Unified link input box for Web Page URLs and Git Repository links. */
-export function UrlInputCard({ value, onChange, onSubmit }: UrlInputCardProps) {
+export function UrlInputCard({ value, onChange, onSubmit, running = false }: UrlInputCardProps) {
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        if (value.trim()) {
+        if (!running && value.trim()) {
           onSubmit?.();
         }
       }}

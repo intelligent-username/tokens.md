@@ -10,6 +10,7 @@ export interface MergeOptions {
   dedup?: boolean;
   no_toc?: boolean;
   delta?: boolean;
+  page_separators?: boolean;
 }
 
 export interface PruneReport {
