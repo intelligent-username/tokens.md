@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import subprocess
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
@@ -20,6 +22,29 @@ from src.readers.pptx import PptxReader
 
 def _markers(text: str) -> list[str]:
     return [line for line in text.splitlines() if line.startswith("=========== Page ")]
+
+
+@pytest.mark.parametrize("tessdata_kind", ["directory", "file", "missing"])
+def test_pdf_ocr_detection_uses_versioned_tessdata_without_processes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, tessdata_kind: str) -> None:
+    root = tmp_path / "tesseract-ocr"
+    tessdata = root / "5" / "tessdata"
+    if tessdata_kind != "missing":
+        tessdata.parent.mkdir(parents=True)
+        if tessdata_kind == "directory":
+            tessdata.mkdir()
+        else:
+            tessdata.touch()
+    monkeypatch.setattr(pymupdf_handler, "_TESSDATA_ROOT", root)
+    monkeypatch.delenv("TESSDATA_PREFIX", raising=False)
+    monkeypatch.setattr(pymupdf_handler.shutil, "which", lambda _: None)
+    monkeypatch.setattr(pymupdf_handler, "find_spec", lambda _: None)
+    process = Mock(side_effect=AssertionError("Unexpected subprocess"))
+    monkeypatch.setattr(subprocess, "Popen", process)
+
+    kwargs = build_markdown_kwargs()
+    assert kwargs.get("use_ocr") is (None if tessdata_kind == "directory" else False)
+    assert build_markdown_kwargs(use_ocr=True)["use_ocr"] is True
+    process.assert_not_called()
 
 
 def _write_pdf(path: Path, pages: list[str]) -> Path:

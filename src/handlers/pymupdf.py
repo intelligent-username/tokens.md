@@ -23,6 +23,7 @@ from ..registry import Converter, UnsupportedFormatError
 
 #: Formats pymupdf4llm / pymupdf can open natively without extra config.
 PYMUPDF_EXTENSIONS = frozenset({".pdf", ".epub", ".mobi", ".xps", ".oxps", ".fb2", ".cbz", ".txt"})
+_TESSDATA_ROOT = Path("/usr/share/tesseract-ocr")
 
 
 def _load_pymupdf4llm() -> ModuleType | None:
@@ -42,7 +43,7 @@ def build_markdown_kwargs(*, strip_headers_footers: bool = False, page_chunks: b
     """Build the keyword arguments forwarded to ``pymupdf4llm.to_markdown``."""
     kwargs.pop("page_separators", None)
     # Avoid PyMuPDF's shell-based Tesseract discovery when no OCR engine is installed.
-    if not any(key in kwargs for key in ("use_ocr", "force_ocr", "ocr_function")) and not (os.environ.get("TESSDATA_PREFIX") or shutil.which("tesseract") or find_spec("rapidocr") or find_spec("rapidocr_onnxruntime")):
+    if not any(key in kwargs for key in ("use_ocr", "force_ocr", "ocr_function")) and not (os.environ.get("TESSDATA_PREFIX") or shutil.which("tesseract") or find_spec("rapidocr") or find_spec("rapidocr_onnxruntime") or any(path.is_dir() for path in _TESSDATA_ROOT.glob("*/tessdata"))):
         kwargs["use_ocr"] = False
     markdown_kwargs: dict[str, Any] = {"header": not strip_headers_footers, "footer": not strip_headers_footers, "page_chunks": page_chunks, "write_images": write_images, **kwargs}
 
