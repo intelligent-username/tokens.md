@@ -19,6 +19,9 @@ permissions:
 jobs:
   # 1. Mandatory check & verification gate (blocks release if checks/tests fail)
   check:
+    permissions:
+      contents: read
+      security-events: write
     uses: ./.github/workflows/check.yml
 
   # 2. Parallel binary builds (runs only after check passes)
