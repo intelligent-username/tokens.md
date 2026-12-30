@@ -22,6 +22,7 @@ from __future__ import annotations
 import math
 import os
 import re
+import stat
 import tempfile
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -317,11 +318,23 @@ def _copy_metadata(target: Any, fields: dict[str, str], xmp: str) -> None:
             raise CombineError(f"Could not preserve PDF XMP metadata: {exc}") from exc
 
 
+def _normal_file_mode(parent: Path) -> int:
+    with tempfile.TemporaryDirectory(prefix=".combine-mode-", dir=parent) as directory:
+        probe = Path(directory) / "probe"
+        fd = os.open(probe, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o666)
+        try:
+            return stat.S_IMODE(os.fstat(fd).st_mode)
+        finally:
+            os.close(fd)
+
+
 def _publish_no_clobber(temp_path: Path, output_path: Path) -> None:
     """Publish a complete temp file without replacing an existing path."""
     if os.path.lexists(output_path):
         raise CombineError(f"Output path '{output_path}' already exists; refusing to overwrite it.")
     try:
+        if os.name == "posix":
+            temp_path.chmod(_normal_file_mode(output_path.parent))
         os.link(temp_path, output_path)
     except FileExistsError as exc:
         raise CombineError(f"Output path '{output_path}' already exists; refusing to overwrite it.") from exc

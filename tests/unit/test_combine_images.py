@@ -1,8 +1,10 @@
 """Synthetic image-combine tests; no real documents are used."""
 
-from pathlib import Path
+import os
+import stat
 import struct
 import zlib
+from pathlib import Path
 
 import pytest
 from PIL import Image, ImageOps
@@ -28,6 +30,27 @@ def test_real_encoders_preserve_pixels_and_padding(tmp_path, extension):
         assert rgba.getpixel((0, 1)) == (0, 0, 0, 0)
         assert rgba.getpixel((2, 1)) == (0, 0, 0, 255)
         assert rgba.getpixel((3, 1)) == (120, 50, 80, 123)
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX file permissions required")
+@pytest.mark.parametrize("extension", ["png", "webp"])
+def test_output_permissions_match_normal_creation(tmp_path, monkeypatch, extension):
+    first = image(tmp_path / "first.png")
+    second = image(tmp_path / "second.png")
+    reference = tmp_path / "reference"
+    fd = os.open(reference, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o666)
+    os.close(fd)
+    expected = stat.S_IMODE(reference.stat().st_mode)
+    original_save = Image.Image.save
+
+    def check_private(image_instance, destination, *args, **kwargs):
+        assert stat.S_IMODE(Path(destination).stat().st_mode) & 0o077 == 0
+        return original_save(image_instance, destination, *args, **kwargs)
+
+    monkeypatch.setattr(Image.Image, "save", check_private)
+    output = tmp_path / f"out.{extension}"
+    combining.combine(combining.plan_combine([first, second], output))
+    assert stat.S_IMODE(output.stat().st_mode) == expected
 
 
 def test_gif_first_frame_exif_and_duplicate_order(tmp_path):
