@@ -82,7 +82,7 @@ class DocxReader(Reader):
                 break_before = pPr.find(_W_PAGE_BREAK_BEFORE)
                 if break_before is not None:
                     value = break_before.get(f"{{{_W_NS}}}val")
-                    if value is None or value.lower() not in {"0", "false", "off"}:
+                    if len(doc.blocks) > 1 and (value is None or value.lower() not in {"0", "false", "off"}):
                         tracker.break_page()
 
         tokens: list[str | None] = []
