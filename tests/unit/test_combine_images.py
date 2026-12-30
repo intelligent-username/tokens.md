@@ -1,6 +1,8 @@
 """Synthetic image-combine tests; no real documents are used."""
 
 from pathlib import Path
+import struct
+import zlib
 
 import pytest
 from PIL import Image, ImageOps
@@ -80,6 +82,24 @@ def test_high_depth_rejected_without_silent_precision_loss(tmp_path):
     with pytest.raises(combining.CombineError, match="high-depth"):
         combining.combine_images(combining.plan_combine([first, high_depth], output))
     assert not output.exists()
+
+
+@pytest.mark.parametrize("color_type,samples", [(2, (0x1234, 0x5678, 0x9ABC)), (6, (0x1234, 0x5678, 0x9ABC, 0xDEF0))])
+def test_multichannel_16_bit_png_rejected(tmp_path, color_type, samples):
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+    first = image(tmp_path / "first.png")
+    high_depth = tmp_path / "high.png"
+    header = struct.pack(">IIBBBBB", 1, 1, 16, color_type, 0, 0, 0)
+    pixels = b"\x00" + struct.pack(f">{len(samples)}H", *samples)
+    high_depth.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(pixels)) + chunk(b"IEND", b""))
+    with Image.open(high_depth) as opened:
+        assert opened.mode in {"RGB", "RGBA"}
+    output = tmp_path / "out.png"
+    with pytest.raises(combining.CombineError, match="high-depth"):
+        combining.combine_images(combining.plan_combine([first, high_depth], output))
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["first.png", "high.png"]
 
 
 def test_encoder_failure_cleans_temp(tmp_path, monkeypatch):

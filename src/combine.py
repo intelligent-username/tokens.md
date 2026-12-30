@@ -469,6 +469,18 @@ def _image_pixels_equal(actual: Any, expected: Any) -> bool:
     return True
 
 
+def _png_high_depth(opened: Any) -> bool:
+    position = opened.fp.tell()
+    try:
+        opened.fp.seek(0)
+        header = opened.fp.read(25)
+    finally:
+        opened.fp.seek(position)
+    if len(header) != 25 or header[:16] != b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR":
+        raise CombineError("Cannot inspect PNG bit depth: invalid IHDR.")
+    return header[24] > 8
+
+
 def combine_images(plan: CombinePlan) -> Path:
     """Compose decoded first frames at native size and publish losslessly."""
     if not isinstance(plan, CombinePlan) or plan.family != "image" or plan.output_format not in LOSSLESS_IMAGE_FORMATS:
@@ -502,7 +514,7 @@ def combine_images(plan: CombinePlan) -> Path:
                 with image_module.open(source) as opened:
                     if opened.format not in _IMAGE_FORMATS:
                         raise CombineError(f"Unsupported decoded image format in '{source}'.")
-                    if opened.mode in {"I", "F"} or opened.mode.startswith("I;16"):
+                    if (opened.format == "PNG" and _png_high_depth(opened)) or opened.mode in {"I", "F"} or opened.mode.startswith("I;16"):
                         raise CombineError(f"Image '{source}' has a high-depth pixel mode that cannot be preserved in RGBA output.")
                     width, height = opened.size
                     pixels = width * height
