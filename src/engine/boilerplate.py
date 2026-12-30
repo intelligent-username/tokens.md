@@ -115,34 +115,37 @@ def strip_boilerplate(text: str, *, full: bool = False, page_numbers: Sequence[i
         pages = _PAGE_SPLIT_RE.split(text)
     if page_numbers is not None and len(page_numbers) != len(pages):
         raise ValueError("page_numbers must match the number of pages")
+    stripped = _strip_boilerplate_pages(pages, full=full, original_length=len(text))
+    if page_numbers is None and stripped == pages:
+        return text
+    return join_pages(stripped, page_numbers=page_numbers)
+
+
+def strip_boilerplate_pages(pages: list[str], *, full: bool = False) -> list[str]:
+    """Remove repeated boilerplate while preserving explicit page boundaries."""
+    return _strip_boilerplate_pages(pages, full=full, original_length=len(PAGE_DELIMITER.join(pages)))
+
+
+def _strip_boilerplate_pages(pages: list[str], *, full: bool, original_length: int) -> list[str]:
     if len(pages) < 2:
-        if page_numbers is None:
-            return text
-        return join_pages(pages, page_numbers=page_numbers)
+        return pages
     banned = find_boilerplate_keys(pages, full=full)
     if not banned:
-        if page_numbers is None:
-            return text
-        return join_pages(pages, page_numbers=page_numbers)
+        return pages
+    out_pages = [_strip_page(page, banned) for page in pages]
+    if len(PAGE_DELIMITER.join(out_pages)) < original_length // 3:
+        return pages
+    return out_pages
 
-    out_pages: list[str] = []
-    for page in pages:
-        kept: list[str] = []
-        in_fence = False
-        for line in page.splitlines():
-            if line.lstrip().startswith("```"):
-                in_fence = not in_fence
-                kept.append(line)
-                continue
-            if in_fence or normalize_line(line) not in banned:
-                kept.append(line)
-        out_pages.append("\n".join(kept))
 
-    result = PAGE_DELIMITER.join(out_pages)
-    if len(result) < len(text) // 3:
-        if page_numbers is None:
-            return text
-        return join_pages(pages, page_numbers=page_numbers)
-    if page_numbers is None:
-        return result
-    return join_pages(out_pages, page_numbers=page_numbers)
+def _strip_page(page: str, banned: set[str]) -> str:
+    kept: list[str] = []
+    in_fence = False
+    for line in page.splitlines():
+        if line.lstrip().startswith("```"):
+            in_fence = not in_fence
+            kept.append(line)
+            continue
+        if in_fence or normalize_line(line) not in banned:
+            kept.append(line)
+    return "\n".join(kept)

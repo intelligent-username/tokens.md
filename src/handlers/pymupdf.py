@@ -18,7 +18,7 @@ from types import ModuleType
 from typing import Any, cast
 
 from ..deps import MissingDependencyError, require
-from ..engine.boilerplate import PAGE_DELIMITER, join_pages, strip_boilerplate
+from ..engine.boilerplate import PAGE_DELIMITER, join_pages, strip_boilerplate, strip_boilerplate_pages
 from ..registry import Converter, UnsupportedFormatError
 
 #: Formats pymupdf4llm / pymupdf can open natively without extra config.
@@ -117,10 +117,7 @@ def _finalize_pages(entries: Sequence[tuple[int, str]], *, keep_boilerplate: boo
     texts = [text for _, text in entries]
     numbers = [number for number, _ in entries]
     if not keep_boilerplate:
-        joined = PAGE_DELIMITER.join(texts)
-        if page_separators:
-            return strip_boilerplate(joined, full=full_boilerplate_strip, page_numbers=numbers)
-        return strip_boilerplate(joined, full=full_boilerplate_strip)
+        texts = strip_boilerplate_pages(texts, full=full_boilerplate_strip)
     if page_separators:
         return join_pages(texts, page_numbers=numbers)
     return PAGE_DELIMITER.join(texts)

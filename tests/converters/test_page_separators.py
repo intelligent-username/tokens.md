@@ -172,6 +172,20 @@ def test_pdf_fallback_markers_and_selection(tmp_path: Path, monkeypatch: pytest.
     assert _markers(converted.read_text(encoding="utf-8")) == [page_marker(1), page_marker(2), page_marker(3)]
 
 
+@pytest.mark.parametrize("separators", [False, True])
+@pytest.mark.parametrize("entries", [
+    [(1, "Alpha\n***\nBeta")],
+    [(2, "Alpha\n-----\nBeta\n1"), (5, "Gamma body\n2")],
+])
+def test_pdf_finalization_preserves_rules_in_page_bodies(entries: list[tuple[int, str]], separators: bool) -> None:
+    result = pymupdf_handler._finalize_pages(entries, keep_boilerplate=False, full_boilerplate_strip=False, page_separators=separators)
+    assert entries[0][1].split("\n1")[0] in result
+    assert _markers(result) == ([page_marker(number) for number, _ in entries] if separators else [])
+    if len(entries) > 1:
+        assert "Gamma body" in result
+        assert "\n1" not in result and "\n2" not in result
+
+
 @pytest.mark.parametrize("fallback", [False, True])
 def test_pdf_stripping_modes_keep_markers_and_disabled_output(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fallback: bool) -> None:
     if fallback:
