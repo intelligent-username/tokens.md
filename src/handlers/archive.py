@@ -52,6 +52,7 @@ class _MemberTracker:
     def __init__(self) -> None:
         self._files: set[str] = set()
         self._dirs: set[str] = set()
+        self._explicit_dirs: set[str] = set()
         self._root_seen = False
 
     def reserve(self, parts: tuple[str, ...], is_dir: bool, archive_name: str, member_name: str) -> None:
@@ -64,7 +65,7 @@ class _MemberTracker:
             return
 
         key = "/".join(part.casefold() for part in parts)
-        if key in self._files or key in self._dirs:
+        if key in self._files or key in self._explicit_dirs or (not is_dir and key in self._dirs):
             raise ArchiveSafetyError(f"Archive '{archive_name}' has a colliding member '{member_name}'.")
 
         ancestors: list[str] = []
@@ -78,6 +79,7 @@ class _MemberTracker:
             self._dirs.add("/".join(part.casefold() for part in parts[:end]))
         if is_dir:
             self._dirs.add(key)
+            self._explicit_dirs.add(key)
         else:
             self._files.add(key)
 

@@ -248,7 +248,21 @@ def test_rejects_zip_links_devices_and_special_members(tmp_path: Path, mode: int
     assert _snapshot(tmp_path) == before
 
 
-@pytest.mark.parametrize("collision_entries", [[("dup.txt", b"one"), ("dup.txt", b"two")], [("A.txt", b"one"), ("a.txt", b"two")], [("a", b"one"), ("a/b.txt", b"two")], [("a/b.txt", b"one"), ("a", b"two")], [("dir/", b""), ("dir", b"one")]])
+@pytest.mark.parametrize("kind", ["zip", "tar"])
+@pytest.mark.parametrize("entries", [
+    [("dir/nested/note.txt", b"content"), ("dir/nested/", b""), ("dir/", b"")],
+    [("dir/", b""), ("dir/nested/", b""), ("dir/nested/note.txt", b"content")],
+])
+def test_explicit_directory_before_or_after_contents(
+    tmp_path: Path, kind: str, entries: list[tuple[str, bytes]]
+) -> None:
+    path = _make_archive(tmp_path, kind, entries)
+    text = ArchiveConverter().convert(path, tmp_path / "output").read_text(encoding="utf-8")
+    assert "=== FILE: dir/nested/note.txt ===" in text
+    assert "content" in text
+
+
+@pytest.mark.parametrize("collision_entries", [[("dup.txt", b"one"), ("dup.txt", b"two")], [("A.txt", b"one"), ("a.txt", b"two")], [("a", b"one"), ("a/b.txt", b"two")], [("a/b.txt", b"one"), ("a", b"two")], [("dir/", b""), ("dir", b"one")], [("dir/note.txt", b"one"), ("dir/", b""), ("DIR/", b"")], [("dir", b"one"), ("dir/", b"")]])
 @pytest.mark.parametrize("kind", ["zip", "tar"])
 def test_rejects_colliding_members(tmp_path: Path, kind: str, collision_entries: list[tuple[str, bytes]]) -> None:
     path = _make_archive(tmp_path, kind, collision_entries)
